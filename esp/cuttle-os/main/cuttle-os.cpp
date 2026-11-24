@@ -99,7 +99,7 @@ void app_main(void)
     }
 
     // Register Battery Pin.
-    char pin_name[4] = "A4";
+    char pin_name[4] = "X3";
     ns.register_input(pin_name, read_battery_pin);
 
     // Start NetSender Task.

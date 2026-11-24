@@ -4,7 +4,6 @@ idf_component_register(
   SRCS
     "cuttle-os.cpp"
     "wifi.cpp"
-    "src/battery.cpp"
     "src/victron_ble.cpp"
     "${BOARD_SRC}"
   INCLUDE_DIRS

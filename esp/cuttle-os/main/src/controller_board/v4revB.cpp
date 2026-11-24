@@ -24,6 +24,7 @@
     <http://www.gnu.org/licenses/>.
 */
 
+#include <cmath>
 #include <cstdint>
 #include <optional>
 
@@ -34,6 +35,8 @@
 #include "hal/adc_types.h"
 
 #include "controller_board.hpp"
+#include "nvs.h"
+#include "nvs_flash.h"
 #include "victron_ble.hpp"
 #include "wifi.hpp"
 
@@ -45,6 +48,208 @@ static adc_oneshot_unit_handle_t battery_handle;
 
 // Logging tag.
 static constexpr auto TAG = "v4revB";
+
+struct calibration_point_t {
+    int32_t victron_10mv;
+    int32_t raw_adc;
+
+    bool is_empty() const { return victron_10mv == 0 && raw_adc == 0; }
+};
+
+struct calibration_data_t {
+    float scalar_calibration;
+    struct {
+        float slope;
+        float intercept;
+    } linear_calibration;
+    calibration_point_t low_point;
+    calibration_point_t high_point;
+};
+
+/**
+ * @brief Calibrates an analog reading with a victron BLE packet
+ *
+ * The calibrator takes values from victron readings and ADC readings at the same
+ * point and generates a calibration curve. This can then be used when the victron
+ * is not readable as a backup measure.
+ */
+class Calibrator {
+  private:
+    /**
+     * @brief minimum distance between readings for a linear calibration (x10mV).
+     */
+    static constexpr auto MIN_LINEAR_CALIBRATION_DIFF = 50;
+
+    /**
+     * @brief stores the current calibration data.
+     */
+    calibration_data_t calibration_data;
+
+    /**
+     * @brief write the current calibration data to nvs.
+     */
+    esp_err_t write_calibration_to_nvs();
+
+  public:
+    static constexpr auto NVS_NAMESPACE = "calibrator";
+    static constexpr auto NVS_CALIBRATION_KEY = "calibration";
+
+    /**
+     * @brief default constructor.
+     */
+    Calibrator();
+
+    /**
+     * @brief initialises the Calibrator.
+     */
+    esp_err_t init();
+
+    /**
+     * @brief takes a victron reading and ADC pair and improves the calibration.
+     *
+     * @param[in] victron_reading Voltage value with 10mV increments.
+     * @param[in] raw_adc_reading raw value from ADC.
+     *
+     * @returns err
+     */
+    esp_err_t new_point(int32_t victron_reading, int32_t raw_adc_reading);
+
+    /**
+     * @brief calculates the actual value from the raw ADC using the current
+     * calibration
+     *
+     * @param[in] raw_adc raw value from the ADC.
+     *
+     * @returns calibrated_value calibrated using the best calibration available
+     * rounded to an integer where the smallest increment is 10mV.
+     */
+    int32_t apply(int32_t raw_adc) const;
+};
+
+// Singleton instance of calibrator.
+Calibrator calibrator;
+
+Calibrator::Calibrator() {};
+
+esp_err_t Calibrator::init()
+{
+    // Initialise NVS.
+    auto err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        err = nvs_flash_init();
+    }
+    if (err != ESP_OK) return err;
+
+    nvs_handle_t nvs_handle;
+    err = nvs_open(Calibrator::NVS_NAMESPACE, NVS_READWRITE, &nvs_handle);
+    if (err != ESP_OK) return err;
+
+    size_t read_size = 0;
+    err = nvs_get_blob(nvs_handle, Calibrator::NVS_CALIBRATION_KEY, &(this->calibration_data), &read_size);
+    if (err != ESP_OK) {
+        this->calibration_data = {};
+        ESP_LOGI(TAG, "couldn't read calibration data from NVS: %s", esp_err_to_name(err));
+    } else if (read_size != sizeof(this->calibration_data)) {
+        this->calibration_data = {};
+        ESP_LOGE(TAG, "read incorrect size of data from NVS");
+    }
+
+    nvs_close(nvs_handle);
+
+    return ESP_OK;
+}
+
+esp_err_t Calibrator::write_calibration_to_nvs()
+{
+    nvs_handle_t nvs_handle;
+    auto err = nvs_open(Calibrator::NVS_NAMESPACE, NVS_READWRITE, &nvs_handle);
+    if (err != ESP_OK) return err;
+
+    err = nvs_set_blob(nvs_handle, Calibrator::NVS_CALIBRATION_KEY, &(this->calibration_data),
+                       sizeof(this->calibration_data));
+    if (err == ESP_OK) err = nvs_commit(nvs_handle);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "couldn't write calibration data to NVS: %s", esp_err_to_name(err));
+    }
+
+    nvs_close(nvs_handle);
+    return err;
+}
+
+esp_err_t Calibrator::new_point(int32_t victron, int32_t raw_adc)
+{
+    auto changed = false;
+
+    // We base the highest and lowest readings on the victron reading.
+    if (this->calibration_data.high_point.is_empty() || this->calibration_data.low_point.is_empty()) {
+        // If either reading is zero, we update both of them to the current reading.
+        calibration_point_t point = {.victron_10mv = victron, .raw_adc = raw_adc};
+        this->calibration_data.high_point = point;
+        this->calibration_data.low_point = point;
+        changed = true;
+    } else if (victron > this->calibration_data.high_point.victron_10mv) {
+        this->calibration_data.high_point = {
+            .victron_10mv = victron,
+            .raw_adc = raw_adc,
+        };
+        changed = true;
+    } else if (victron < this->calibration_data.low_point.victron_10mv) {
+        this->calibration_data.low_point = {
+            .victron_10mv = victron,
+            .raw_adc = raw_adc,
+        };
+        changed = true;
+    }
+
+    if (!changed) return ESP_OK;
+
+    auto v_hi = this->calibration_data.high_point.victron_10mv;
+    auto v_lo = this->calibration_data.low_point.victron_10mv;
+
+    auto adc_hi = this->calibration_data.high_point.raw_adc;
+    auto adc_lo = this->calibration_data.low_point.raw_adc;
+
+    if (this->calibration_data.high_point.victron_10mv - this->calibration_data.low_point.victron_10mv <=
+        Calibrator::MIN_LINEAR_CALIBRATION_DIFF) {
+        // SINGLE POINT CALIBRATION.
+        if (adc_hi == 0) {
+            ESP_LOGE(TAG, "ADC high reading is 0, cancelling calibration");
+            return ESP_FAIL;
+        }
+        this->calibration_data.scalar_calibration = float(v_hi) / float(adc_hi);
+        ESP_LOGI(TAG, "updated scalar calibration: %d/%d = %0.2f", v_hi, adc_hi,
+                 this->calibration_data.scalar_calibration);
+    } else {
+        // TWO POINT CALIBRATION.
+        if ((adc_hi - adc_lo) == 0) {
+            ESP_LOGE(TAG, "two point ADC difference is 0, cancelling calibration");
+            return ESP_FAIL;
+        }
+        float m = float(v_hi - v_lo) / float(adc_hi - adc_lo);
+        float b = v_lo - m * adc_lo;
+        ESP_LOGI(TAG, "updated two-point linear calibration: m=%0.2f, b=%0.2f", m, b);
+        this->calibration_data.linear_calibration = {.slope = m, .intercept = b};
+    }
+
+    return write_calibration_to_nvs();
+}
+
+int32_t Calibrator::apply(int32_t raw_adc) const
+{
+    auto linear = this->calibration_data.linear_calibration;
+    if (linear.slope != 0) {
+        return std::lround(linear.slope * raw_adc + linear.intercept);
+    }
+
+    auto scalar = this->calibration_data.scalar_calibration;
+    if (scalar != 0) {
+        return std::lround(scalar * raw_adc);
+    }
+
+    ESP_LOGW(TAG, "no calibration available, returning raw adc value");
+    return raw_adc;
+}
 
 ControllerBoard::ControllerBoard() {}
 
@@ -78,20 +283,25 @@ esp_err_t ControllerBoard::init()
         return err;
     }
 
+    // Init the calibrator.
+    err = calibrator.init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "unable to init calibrator: %s", esp_err_to_name(err));
+        return err;
+    }
+
     return ESP_OK;
 }
 
 std::optional<int32_t> ControllerBoard::battery_voltage()
 {
     // Try getting victron data.
-    // TODO: Consider using this for auto-calibration.
     auto data = victron_ble_get_data();
     if (data.has_value()) {
         ESP_LOGI(TAG, "using victron value: %d", data->battery_voltage);
-        return data->battery_voltage;
+    } else {
+        ESP_LOGW(TAG, "falling back to ADC reading");
     }
-
-    ESP_LOGW(TAG, "falling back to ADC reading");
 
     auto err = wifi_off();
     if (err != ESP_OK) {
@@ -99,20 +309,42 @@ std::optional<int32_t> ControllerBoard::battery_voltage()
         return std::nullopt;
     }
 
-    int raw;
-    err = adc_oneshot_read(battery_handle, ADC_CHANNEL_0, &raw);
+    constexpr auto ADC_READ_COUNT = 10; // Average 10 ADC readings.
+
+    int raw = 0, total = 0;
+    for (auto i = 0; i < ADC_READ_COUNT + 1; i++) {
+        err = adc_oneshot_read(battery_handle, ADC_CHANNEL_0, &raw);
+        if (err != ESP_OK) {
+            break;
+        }
+        if (i == 0) {
+            // Throw out first reading.
+            continue;
+        }
+        total += raw;
+    }
 
     auto err_wifi = wifi_on();
     if (err_wifi != ESP_OK) {
-        ESP_LOGE(TAG, "failed to turn wifi on: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "failed to turn wifi on: %s", esp_err_to_name(err_wifi));
     }
 
-    if (err != ESP_OK) {
+    if (err == ESP_OK) {
+        raw = total / ADC_READ_COUNT;
+    } else {
         ESP_LOGE(TAG, "failed to read ADC channel 0: %s", esp_err_to_name(err));
         return std::nullopt;
     }
 
-    ESP_LOGI(TAG, "got battery reading: %d", raw);
-
-    return raw;
+    if (data.has_value()) {
+        ESP_LOGI(TAG, "Victron value: %d\t ADC value: %d", data->battery_voltage, raw);
+        err = calibrator.new_point(data->battery_voltage, raw);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "unable to use new point in calibration: %s", esp_err_to_name(err));
+        }
+        return data->battery_voltage;
+    } else {
+        ESP_LOGI(TAG, "ADC value: %d", raw);
+        return calibrator.apply(raw);
+    }
 }
