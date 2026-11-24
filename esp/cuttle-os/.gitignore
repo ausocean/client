@@ -65,6 +65,9 @@ env/
 .ccls-cache/
 compile_commands.json
 
+# Zed editor settings
+.zed/
+
 # Windows specific
 Thumbs.db
 ehthumbs.db
