@@ -6,6 +6,7 @@ idf_component_register(
     "wifi.cpp"
     "src/victron_ble.cpp"
     "src/netsender_helpers.cpp"
+    "src/alarm.cpp"
     "${BOARD_SRC}"
   INCLUDE_DIRS
     "include"
