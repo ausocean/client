@@ -29,6 +29,7 @@
 #include <cstdint>
 
 #include "netsender.hpp"
+#include "netsender_vars.hpp"
 
 /**
  * @brief Callback for NetSender to parse a JSON variable response and update device state.
@@ -72,3 +73,10 @@ esp_err_t config_callback(netsender_configuration_t *config);
  *         the reading failed.
  */
 std::optional<long long> read_battery_pin();
+
+/**
+ * @brief returns a read only copy of the current netsender variables.
+ *
+ * @ return A copy of the current variable state.
+ */
+std::optional<netsender::device_var_state_t> get_vars();

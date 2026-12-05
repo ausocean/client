@@ -28,6 +28,7 @@
 
 #include <cstdint>
 #include <mutex>
+#include <optional>
 
 #include "esp_log.h"
 
@@ -123,3 +124,10 @@ esp_err_t config_callback(netsender_configuration_t *config)
 }
 
 std::optional<long long> read_battery_pin() { return hw.battery_voltage(); }
+
+std::optional<netsender::device_var_state_t> get_vars()
+{
+    std::scoped_lock<std::mutex> lock(vars_mutex);
+    auto copy = vars;
+    return copy;
+}
