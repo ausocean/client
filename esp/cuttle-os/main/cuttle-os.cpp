@@ -32,7 +32,7 @@
 #include "freertos/projdefs.h"
 
 #include "controller_board.hpp"
-#include "include/netsender-helpers.hpp"
+#include "include/netsender_helpers.hpp"
 #include "include/netsender_vars.hpp"
 #include "include/victron_ble.hpp"
 #include "include/wifi.hpp"

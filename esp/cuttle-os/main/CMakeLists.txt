@@ -5,6 +5,7 @@ idf_component_register(
     "cuttle-os.cpp"
     "wifi.cpp"
     "src/victron_ble.cpp"
+    "src/netsender_helpers.cpp"
     "${BOARD_SRC}"
   INCLUDE_DIRS
     "include"
