@@ -27,100 +27,48 @@
 #pragma once
 
 #include <cstdint>
-#include <mutex>
 
-#include "esp_log.h"
-
-#include "controller_board.hpp"
 #include "netsender.hpp"
-#include "netsender_vars.hpp"
-#include "wifi.hpp"
 
-// Logging tag.
-static auto TAG = "NetSender Helper";
+/**
+ * @brief Callback for NetSender to parse a JSON variable response and update device state.
+ *
+ * Extracts the device ID and registered variables from @p var_resp. If the varsum (`vs`)
+ * has changed, updates the shared variable state in a thread-safe manner and persists
+ * the new state to NVS.
+ *
+ * @param[in] var_resp Null-terminated JSON string containing the variable response.
+ * @return
+ *      - ESP_OK: Variables parsed and saved, or varsum was unchanged.
+ *      - ESP_FAIL: Failed to extract the device ID from @p var_resp.
+ *      - Other esp_err_t: NVS write failure.
+ */
+esp_err_t parse_vars(const char *var_resp);
 
-// Device variables.
-netsender::device_var_state_t vars;
-std::mutex vars_mutex;
+/**
+ * @brief Loads previously saved device variables from NVS into the shared state.
+ *
+ * Thread-safely updates the internal variable state if stored values are found.
+ *
+ * @return The stored varsum (`vs`) if variables were loaded successfully, or
+ *         `std::nullopt` if no variables exist in NVS.
+ */
+std::optional<int32_t> load_stored_vars();
 
-// Callback function to be registered with NetSender to parse vars response.
-esp_err_t parse_vars(const char *var_resp)
-{
-    ESP_LOGD(TAG, "parsing variables in callback");
+/**
+ * @brief Callback for NetSender to apply updated system configuration.
+ *
+ * Applies the WiFi credentials provided in @p config.
+ *
+ * @param[in] config Pointer to the NetSender configuration structure.
+ * @return ESP_OK on success, or an error code from `wifi_set_credentials()`.
+ */
+esp_err_t config_callback(netsender_configuration_t *config);
 
-    // Get the ID in the response.
-    constexpr const auto MAX_ID_LEN = 64;
-    char id[MAX_ID_LEN];
-    auto has_id = netsender_extract_json(var_resp, "id", id, sizeof(id));
-    if (!has_id) {
-        ESP_LOGE(TAG, "unable to get ID from var response");
-        return ESP_FAIL;
-    }
-
-    netsender::device_var_state_t updated;
-    {
-        std::lock_guard<std::mutex> lock(vars_mutex);
-        updated = vars;
-    }
-
-    // Parse the registered variables into the local state.
-    char val[netsender::MAX_STR_VAR_LEN];
-    char var_name[MAX_ID_LEN + 1 + netsender::MAX_STR_VAR_LEN];
-    for (auto i = 0; i < netsender::VAR_COUNT; i++) {
-        if (strcmp(netsender::VARIABLES[i], netsender::var::VAR_ID_VS) == 0) {
-            // Varsum (vs) is not prepended with id scope.
-            snprintf(var_name, sizeof(var_name), "%s", netsender::VARIABLES[i]);
-        } else {
-            snprintf(var_name, sizeof(var_name), "%s.%s", id, netsender::VARIABLES[i]);
-        }
-        ESP_LOGD(TAG, "looking for variable: %s", var_name);
-        if (netsender_extract_json(var_resp, var_name, val, sizeof(val))) {
-            netsender::update_state_member(updated, netsender::VARIABLES[i], val);
-            ESP_LOGD(TAG, "got variable: %s=%s", var_name, val);
-        }
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(vars_mutex);
-        auto vars_changed = vars.vs != updated.vs;
-        if (!vars_changed) {
-            ESP_LOGW(TAG, "Varsum not changed in call to parse vars.");
-            return ESP_OK;
-        }
-        vars = updated;
-    }
-
-    auto err = netsender::write_vars_to_nvs(vars);
-    if (err != ESP_OK) {
-        ESP_LOGW(TAG, "failed to write the vars to nvs");
-        return err;
-    }
-
-    ESP_LOGD(TAG, "wrote vars to file");
-    return ESP_OK;
-}
-
-std::optional<int32_t> load_stored_vars()
-{
-    auto got_vars = netsender::read_vars_from_nvs();
-    if (!got_vars.has_value()) {
-        ESP_LOGW(TAG, "got no variables from NVS");
-        return std::nullopt;
-    }
-
-    ESP_LOGI(TAG, "got variables from NVS");
-    auto stored = got_vars.value();
-    {
-        std::lock_guard<std::mutex> lock(vars_mutex);
-        vars = stored;
-    }
-    return stored.vs;
-}
-
-esp_err_t config_callback(netsender_configuration_t *config)
-{
-    // Update WiFi connection.
-    return wifi_set_credentials(config->wifi);
-}
-
-std::optional<long long> read_battery_pin() { return hw.battery_voltage(); }
+/**
+ * @brief Reads the current battery voltage from the controller board hardware.
+ *
+ * @return Battery voltage reading from the hardware pin, or `std::nullopt` if
+ *         the reading failed.
+ */
+std::optional<long long> read_battery_pin();
