@@ -27,9 +27,14 @@
 #include "alarm.hpp"
 
 #include <cstdint>
+#include <mutex>
 
 #include "esp_log.h"
 #include "esp_timer.h"
+
+#include "events.hpp"
+#include "netsender_helpers.hpp"
+#include "netsender_vars.hpp"
 
 // Logging Tag.
 constexpr auto TAG = "Alarm";
@@ -72,8 +77,16 @@ void Alarm::set(REASON reason, int64_t expiry)
     }
     this->is_alarmed = true; // Set alarm.
     this->reason = reason;   // Set the alarm reason.
-    this->expiry = expiry;   // Set expiry.
-    this->count++;
+
+    // Ensure the expiry is in the future.
+    auto now = esp_timer_get_time();
+    if (expiry <= now) {
+        constexpr auto default_timeout = 5; // Minutes.
+        expiry = now + default_timeout * 1000 * 1000 * 60;
+    }
+    this->expiry = expiry; // Set expiry.
+
+    this->count++; // Increment alarm counter.
 }
 
 bool Alarm::is_set()
@@ -84,6 +97,41 @@ bool Alarm::is_set()
         this->expiry = INT64_MIN;
     }
     return this->is_alarmed;
+}
+
+void Alarm::event_handler(void *handler_arg, esp_event_base_t base, int32_t id, void *event_data)
+{
+    if (base != CUTTLE_OS_EVENTS) {
+        ESP_LOGW(TAG, "CutttleOS event expected, got: %d", base);
+        return;
+    }
+
+    switch (id) {
+    case EventID::BATT_LOW_VOLTAGE:
+        // Low battery alarm doesn't time out, it only recovers once the
+        // voltage recovers.
+        this->set(Alarm::REASON::LOW_BATTERY);
+    case EventID::BATT_VOLTAGE_RECOVERED:
+        // TODO: Consider case where low battery overwrote a different alarm.
+        this->clear();
+    case EventID::NETWORK_FAILED: {
+        auto now = esp_timer_get_time();
+        auto alarm_period = 5; // 5 minutes.
+
+        auto vars = get_vars();
+        if (vars.has_value()) {
+            alarm_period = vars->AlarmPeriod;
+        }
+
+        // Set the expiry to alarm_period minutes into the future.
+        // expiry is set in us.
+        auto expiry = now + alarm_period * 60 * 1000 * 1000;
+
+        this->set(Alarm::REASON::NETWORK, expiry);
+    }
+    default:
+        ESP_LOGW(TAG, "unhandled event");
+    }
 }
 
 void Alarm::clear()

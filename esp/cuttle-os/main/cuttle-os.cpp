@@ -26,17 +26,21 @@
 
 #include <cstdlib>
 #include <esp_log.h>
+#include <mutex>
 
 #include "esp_err.h"
+#include "esp_event.h"
 #include "freertos/idf_additions.h"
 #include "freertos/projdefs.h"
 
 #include "controller_board.hpp"
+#include "events.hpp"
 #include "include/netsender_helpers.hpp"
 #include "include/netsender_vars.hpp"
 #include "include/victron_ble.hpp"
 #include "include/wifi.hpp"
 #include "netsender.hpp"
+#include "portmacro.h"
 
 // Make the app c++ compatible.
 extern "C" {
@@ -105,9 +109,25 @@ void app_main(void)
     // Start NetSender Task.
     ns.start();
 
+    std::optional<netsender::device_var_state_t> vars;
     while (true) {
-        // Read victron battery.
+        vars = get_vars();
+        if (!vars.has_value()) {
+            ESP_LOGE(LOG_TAG, "unable to get vars");
+            vTaskDelay(pdMS_TO_TICKS(5000));
+            continue;
+        }
 
-        vTaskDelay(pdMS_TO_TICKS(5000));
+        // Check the battery voltage.
+        auto voltage = hw.battery_voltage();
+        if (!voltage.has_value()) {
+            ESP_LOGW(LOG_TAG, "hardware battery voltage returned no value");
+        } else if (voltage <= vars->AlarmVoltage) {
+            // Post a low-voltage event.
+            esp_event_post(CUTTLE_OS_EVENTS, EventID::BATT_LOW_VOLTAGE, nullptr, 0, portMAX_DELAY);
+        } else if (voltage > vars->AlarmRecoveryVoltage) {
+            // Post a voltage recovered event.
+            esp_event_post(CUTTLE_OS_EVENTS, EventID::BATT_VOLTAGE_RECOVERED, nullptr, 0, portMAX_DELAY);
+        }
     }
 }

@@ -39,7 +39,9 @@
 #include "freertos/idf_additions.h"
 #include "freertos/projdefs.h"
 
+#include "events.hpp"
 #include "netsender.hpp"
+#include "portmacro.h"
 #include "sdkconfig.h"
 
 // Logging Tag.
@@ -58,6 +60,7 @@ constexpr auto WIFI_MAX_SSID_LEN = 32;
 constexpr auto WIFI_MAX_PASS_LEN = 64;
 
 static auto failure_count = 0;
+static auto tried_default = false;
 
 static void event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, void *event_data)
 {
@@ -82,13 +85,17 @@ static void event_handler(void *arg, esp_event_base_t event_base, int32_t event_
             }
             if (failure_count >= 5) {
                 failure_count = 0;
-                constexpr auto MAX_CREDS_SIZE = WIFI_MAX_SSID_LEN + WIFI_MAX_PASS_LEN + 2;
-                char creds[MAX_CREDS_SIZE];
-                snprintf(creds, MAX_CREDS_SIZE, "%s,%s", CONFIG_WIFI_DEFAULT_SSID, CONFIG_WIFI_DEFAULT_PASS);
-                wifi_set_credentials(creds);
+                if (!tried_default) {
+                    constexpr auto MAX_CREDS_SIZE = WIFI_MAX_SSID_LEN + WIFI_MAX_PASS_LEN + 2;
+                    char creds[MAX_CREDS_SIZE];
+                    snprintf(creds, MAX_CREDS_SIZE, "%s,%s", CONFIG_WIFI_DEFAULT_SSID, CONFIG_WIFI_DEFAULT_PASS);
+                    wifi_set_credentials(creds);
+                } else {
+                    esp_event_post(CUTTLE_OS_EVENTS, EventID::NETWORK_FAILED, nullptr, 0, portMAX_DELAY);
+                }
                 break;
-            }
-            esp_wifi_connect();
+            } else
+                esp_wifi_connect();
             break;
         case WIFI_EVENT_STA_CONNECTED:
             failure_count = 0;

@@ -7,6 +7,7 @@ idf_component_register(
     "src/victron_ble.cpp"
     "src/netsender_helpers.cpp"
     "src/alarm.cpp"
+    "src/events.cpp"
     "${BOARD_SRC}"
   INCLUDE_DIRS
     "include"

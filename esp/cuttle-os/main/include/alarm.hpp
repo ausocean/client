@@ -28,6 +28,8 @@
 
 #include <cstdint>
 
+#include "esp_event_base.h"
+
 /**
  * @brief Alarm handles the state of the system alarm.
  *
@@ -104,4 +106,9 @@ class Alarm {
      * @see REASON
      */
     REASON reason = REASON::NONE;
+
+    /**
+     * @brief handles CuttleOS events and checks for alarm triggers.
+     */
+    void event_handler(void *handler_arg, esp_event_base_t base, int32_t id, void *event_data);
 };
