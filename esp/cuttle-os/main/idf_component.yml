@@ -15,4 +15,4 @@ dependencies:
   #   # All dependencies of `main` are public by default.
   #   public: true
   netsender:
-    path: ../../speaker-netsender/components/netsender
+    path: ../../components/netsender
