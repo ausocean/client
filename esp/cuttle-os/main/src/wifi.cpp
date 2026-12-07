@@ -24,7 +24,7 @@
     <http://www.gnu.org/licenses/>.
 */
 
-#include "include/wifi.hpp"
+#include "wifi.hpp"
 
 #include <cstdio>
 #include <cstring>
