@@ -28,8 +28,6 @@
 
 #include "esp_err.h"
 
-#include "netsender.hpp"
-
 /**
  * @brief Initialises WiFi
  *

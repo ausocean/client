@@ -12,12 +12,12 @@ idf_component_register(
   INCLUDE_DIRS
     "include"
   REQUIRES
-                    nvs_flash
-                    esp_netif
-                    esp_wifi
-                    esp_adc
-                    bt
-                    mbedtls
-                    )
+    nvs_flash
+    esp_netif
+    esp_wifi
+    esp_adc
+    bt
+    mbedtls
+)
 
 target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu++23)

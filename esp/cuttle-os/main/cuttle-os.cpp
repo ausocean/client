@@ -24,9 +24,7 @@
     <http://www.gnu.org/licenses/>.
 */
 
-#include <cstdlib>
 #include <esp_log.h>
-#include <mutex>
 
 #include "esp_err.h"
 #include "esp_event.h"
@@ -37,7 +35,6 @@
 #include "events.hpp"
 #include "include/netsender_helpers.hpp"
 #include "include/netsender_vars.hpp"
-#include "include/victron_ble.hpp"
 #include "include/wifi.hpp"
 #include "netsender.hpp"
 #include "portmacro.h"
