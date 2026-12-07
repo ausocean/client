@@ -40,7 +40,6 @@
 #include "freertos/projdefs.h"
 
 #include "events.hpp"
-#include "netsender.hpp"
 #include "portmacro.h"
 #include "sdkconfig.h"
 
@@ -165,6 +164,8 @@ esp_err_t init_wifi()
     err = esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &event_handler, NULL, &instance_any_id);
     err = esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &event_handler, NULL, &instance_got_ip);
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
     wifi_config_t wifi_config = {
         .sta =
             {
@@ -179,6 +180,7 @@ esp_err_t init_wifi()
                 .sae_pwe_h2e = WPA3_SAE_PWE_UNSPECIFIED,
             },
     };
+#pragma GCC diagnostic pop
 
     // STA mode is for device to act as a client of a wifi network.
     err = esp_wifi_set_mode(WIFI_MODE_STA);

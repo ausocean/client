@@ -31,7 +31,6 @@
 #include "esp_adc/adc_oneshot.h"
 #include "esp_err.h"
 #include "esp_log.h"
-#include "freertos/idf_additions.h"
 #include "hal/adc_types.h"
 
 #include "controller_board.hpp"
@@ -255,10 +254,13 @@ ControllerBoard::ControllerBoard() {}
 
 esp_err_t ControllerBoard::init()
 {
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
     adc_oneshot_unit_init_cfg_t init_config1 = {
         .unit_id = ADC_UNIT_2,
         .ulp_mode = ADC_ULP_MODE_DISABLE,
     };
+#pragma clang diagnostic pop
 
     auto err = adc_oneshot_new_unit(&init_config1, &battery_handle);
     if (err != ESP_OK) {

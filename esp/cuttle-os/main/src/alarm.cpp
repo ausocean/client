@@ -27,7 +27,6 @@
 #include "alarm.hpp"
 
 #include <cstdint>
-#include <mutex>
 
 #include "esp_log.h"
 #include "esp_timer.h"
