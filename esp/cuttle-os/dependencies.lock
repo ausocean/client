@@ -6,12 +6,12 @@ dependencies:
   netsender:
     dependencies: []
     source:
-      path: ../speaker-netsender/components/netsender
+      path: ../components/netsender
       type: local
     version: '*'
 direct_dependencies:
 - idf
 - netsender
-manifest_hash: 8f446c7652149edc175c1c1278987c0963baf1b5d8580623cc03c68e2fcf6a9b
+manifest_hash: a8a6a1609303151b0339f132002fe5e603d5eb4d4318c5f276c2bba1f4f2f46d
 target: esp32
 version: 3.0.0
