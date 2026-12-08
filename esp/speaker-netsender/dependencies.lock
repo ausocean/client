@@ -1,13 +1,13 @@
 dependencies:
   espressif/ethernet_init:
-    component_hash: 9f7d29acf5fe32315579ddb6247388291cda555aa529409108c0ada0aa7cd99d
+    component_hash: c9a443037d3e5d24604c7df191c7a02db11b29975a1385141da5d59d9aedcbad
     dependencies:
     - matches:
       - if: $CONFIG{ETHERNET_SPI_USE_CH390} == 1
       name: espressif/ch390
       registry_url: https://components.espressif.com
       require: private
-      version: '*'
+      version: ^0.4.0
     - matches:
       - if: $CONFIG{ETHERNET_SPI_USE_DM9051} == 1
       name: espressif/dm9051
@@ -24,7 +24,7 @@ dependencies:
       registry_url: https://components.espressif.com
       require: private
       rules:
-      - if: target in [esp32, esp32p4]
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
       - if: $CONFIG{ETHERNET_PHY_USE_DP83848} == 1
       version: '*'
     - matches:
@@ -32,7 +32,7 @@ dependencies:
       name: espressif/enc28j60
       registry_url: https://components.espressif.com
       require: private
-      version: '*'
+      version: ^1.0.0
     - matches:
       - if: idf_version >=6.0
         version: ^1.0.0
@@ -40,7 +40,7 @@ dependencies:
       registry_url: https://components.espressif.com
       require: private
       rules:
-      - if: target in [esp32, esp32p4]
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
       - if: $CONFIG{ETHERNET_PHY_USE_IP101} == 1
       version: '*'
     - matches:
@@ -50,7 +50,7 @@ dependencies:
       registry_url: https://components.espressif.com
       require: private
       rules:
-      - if: target in [esp32, esp32p4]
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
       - if: $CONFIG{ETHERNET_PHY_USE_KSZ80XX} == 1
       version: '*'
     - matches:
@@ -67,14 +67,14 @@ dependencies:
       name: espressif/lan865x
       registry_url: https://components.espressif.com
       require: private
-      version: ^0.1.1
+      version: ^0.2.0
     - name: espressif/lan867x
       registry_url: https://components.espressif.com
       require: private
       rules:
-      - if: target in [esp32, esp32p4]
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
       - if: $CONFIG{ETHERNET_PHY_USE_LAN867X} == 1
-      version: '>=2.0.0'
+      version: ^2.0.0
     - matches:
       - if: idf_version >=6.0
         version: ^1.0.0
@@ -82,7 +82,7 @@ dependencies:
       registry_url: https://components.espressif.com
       require: private
       rules:
-      - if: target in [esp32, esp32p4]
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
       - if: $CONFIG{ETHERNET_PHY_USE_LAN87XX} == 1
       version: '*'
     - matches:
@@ -92,8 +92,18 @@ dependencies:
       registry_url: https://components.espressif.com
       require: private
       rules:
-      - if: target in [esp32, esp32p4]
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
       - if: $CONFIG{ETHERNET_PHY_USE_RTL8201} == 1
+      version: '*'
+    - matches:
+      - if: idf_version >=6.1
+        version: ^0.3.0
+      name: espressif/vsc8541
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
+      - if: $CONFIG{ETHERNET_PHY_USE_VSC8541} == 1
       version: '*'
     - matches:
       - if: $CONFIG{ETHERNET_SPI_USE_W5500} == 1
@@ -102,7 +112,24 @@ dependencies:
       require: private
       rules:
       - if: idf_version >=6.0
-        version: ^1.0.0
+        version: ^2.0.0
+      version: '*'
+    - matches:
+      - if: $CONFIG{ETHERNET_SPI_USE_W6100} == 1
+      name: espressif/w6100
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^1.0.0
+    - matches:
+      - if: idf_version >=6.1
+        version: ^0.2.0
+      name: espressif/yt8531
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORT_1000M} == 1
+      - if: $CONFIG{ETHERNET_PHY_USE_YT8531} == 1
       version: '*'
     - name: idf
       require: private
@@ -110,22 +137,9 @@ dependencies:
     source:
       registry_url: https://components.espressif.com/
       type: service
-    version: 1.3.0
-  espressif/ip101:
-    component_hash: e3be457b9ae50d7b348e5418ef1a334b3f943a1f0df16a4d42767b89ae15d533
-    dependencies:
-    - name: idf
-      require: private
-      version: '>=6.0'
-    source:
-      registry_url: https://components.espressif.com
-      type: service
-    targets:
-    - esp32
-    - esp32p4
-    version: 1.0.0
+    version: 1.5.0
   espressif/lan87xx:
-    component_hash: e532dd62590996a64fe76c7906821c6b0816be2c8e31196284f4442027703243
+    component_hash: 085305ca93c456f6731f38459f56b585c41c8c752a09a11f3cb55ea1a27c71e9
     dependencies:
     - name: idf
       require: private
@@ -136,15 +150,16 @@ dependencies:
     targets:
     - esp32
     - esp32p4
-    version: 1.0.0
+    - esp32s31
+    version: 1.1.0
   idf:
     source:
       type: idf
-    version: 6.0.2
+    version: 6.1.1
   netsender:
     dependencies: []
     source:
-      path: components/netsender
+      path: ../components/netsender
       type: local
     version: '*'
   tas5805:
@@ -161,6 +176,6 @@ direct_dependencies:
 - idf
 - netsender
 - tas5805
-manifest_hash: 017e7773532f75e398463a663c193d6dbf8804e51a3187e12589b9fff66b2a2d
+manifest_hash: ab3b80e5c7dee50bdacdbbd12504e924cd5ae34865e11afbd3b7d97d9ec3c8a7
 target: esp32
 version: 3.0.0

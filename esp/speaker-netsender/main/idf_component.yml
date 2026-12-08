@@ -20,5 +20,5 @@ dependencies:
     tas5805:
         path: ../components/tas5805
     netsender:
-        path: ../components/netsender
+        path: ../../components/netsender
     espressif/lan87xx: ^1.0.0

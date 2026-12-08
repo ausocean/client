@@ -1,0 +1,17 @@
+dependencies:
+  idf:
+    source:
+      type: idf
+    version: 6.1.1
+  netsender:
+    dependencies: []
+    source:
+      path: ../components/netsender
+      type: local
+    version: '*'
+direct_dependencies:
+- idf
+- netsender
+manifest_hash: a8a6a1609303151b0339f132002fe5e603d5eb4d4318c5f276c2bba1f4f2f46d
+target: esp32
+version: 3.0.0
