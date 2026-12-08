@@ -3,7 +3,7 @@ set(BOARD_SRC "src/controller_board/v4revB.cpp")
 idf_component_register(
   SRCS
     "cuttle-os.cpp"
-    "wifi.cpp"
+    "src/wifi.cpp"
     "src/victron_ble.cpp"
     "src/netsender_helpers.cpp"
     "src/alarm.cpp"
