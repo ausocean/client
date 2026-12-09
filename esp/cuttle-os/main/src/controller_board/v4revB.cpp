@@ -37,7 +37,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "victron_ble.hpp"
-#include "wifi.hpp"
+#include "wifi_manager.hpp"
 
 // Singleton instance of controller board hardware.
 ControllerBoard hw;
@@ -305,7 +305,7 @@ std::optional<int32_t> ControllerBoard::battery_voltage()
         ESP_LOGW(TAG, "falling back to ADC reading");
     }
 
-    auto err = wifi_off();
+    auto err = wifi_manager::off();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "failed to turn wifi off: %s", esp_err_to_name(err));
         return std::nullopt;
@@ -326,7 +326,7 @@ std::optional<int32_t> ControllerBoard::battery_voltage()
         total += raw;
     }
 
-    auto err_wifi = wifi_on();
+    auto err_wifi = wifi_manager::on();
     if (err_wifi != ESP_OK) {
         ESP_LOGE(TAG, "failed to turn wifi on: %s", esp_err_to_name(err_wifi));
     }

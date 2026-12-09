@@ -59,12 +59,12 @@ void app_main(void)
     ESP_LOGI(LOG_TAG, "ICD Version: %s", netsender::ICD_VERSION);
     ESP_LOGI(LOG_TAG, "NetSender Version: %s", NETSENDER_VERSION);
 
-    ESP_LOGI(LOG_TAG, "Initialising WiFi");
-    auto err = init_wifi();
+    ESP_LOGI(LOG_TAG, "Initialising WiFi manager");
+    auto err = wifi_manager::init();
     if (err != ESP_OK) {
         while (true);
     }
-    err = wifi_set_credentials(ns.get_wifi_credentials());
+    err = wifi_manager::set_credentials(ns.get_wifi_credentials());
     if (err != ESP_OK) {
         while (true);
     }
