@@ -1,0 +1,6 @@
+CompileFlags:
+  Remove: [-f*, -m*]
+  CompilationDatabase: "../../cuttle-os/build"
+  BuiltinHeaders: QueryDriver
+Diagnostics:
+  UnusedIncludes: Strict

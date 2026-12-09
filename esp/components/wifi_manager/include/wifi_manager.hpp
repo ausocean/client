@@ -1,6 +1,6 @@
 /*
   Name:
-    wifi.hpp - wifi implementation for CuttleOS.
+    wifi_manager.hpp - wifi management for ESP devices.
 
   Authors:
     David Sutton <davidsutton@ausocean.org>
@@ -26,14 +26,29 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "esp_err.h"
+#include "esp_event_base.h"
+
+// Declare event base for the wifi manager.
+ESP_EVENT_DECLARE_BASE(WIFI_MANAGER_EVENT);
+
+namespace wifi_manager {
+
+/**
+ * @brief event IDs for wifi_manager events.
+ */
+enum event_id : uint8_t {
+    WIFI_FAILED, /* WiFi has failed to connect */
+};
 
 /**
  * @brief Initialises WiFi
  *
  * @returns err
  */
-esp_err_t init_wifi();
+esp_err_t init();
 
 /**
  * @brief turns off WiFi.
@@ -43,7 +58,7 @@ esp_err_t init_wifi();
  *
  * @returns err
  */
-esp_err_t wifi_off();
+esp_err_t off();
 
 /**
  * @brief turns on and reconnects WiFi.
@@ -53,7 +68,7 @@ esp_err_t wifi_off();
  *
  * @returns err
  */
-esp_err_t wifi_on();
+esp_err_t on();
 
 /**
  * @brief sets ssid and password for WiFi connections
@@ -62,4 +77,6 @@ esp_err_t wifi_on();
  *
  * @returns err
  */
-esp_err_t wifi_set_credentials(const char *credentials);
+esp_err_t set_credentials(const char *credentials);
+
+} // namespace wifi_manager

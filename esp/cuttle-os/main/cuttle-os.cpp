@@ -35,9 +35,9 @@
 #include "events.hpp"
 #include "include/netsender_helpers.hpp"
 #include "include/netsender_vars.hpp"
-#include "include/wifi.hpp"
 #include "netsender.hpp"
 #include "portmacro.h"
+#include "wifi_manager.hpp"
 
 // Make the app c++ compatible.
 extern "C" {
