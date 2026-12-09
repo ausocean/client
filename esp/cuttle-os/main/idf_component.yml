@@ -16,3 +16,5 @@ dependencies:
   #   public: true
   netsender:
     path: ../../components/netsender
+  wifi_manager:
+    path: ../../components/wifi_manager

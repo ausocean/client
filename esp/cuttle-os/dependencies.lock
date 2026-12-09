@@ -9,9 +9,16 @@ dependencies:
       path: ../components/netsender
       type: local
     version: '*'
+  wifi_manager:
+    dependencies: []
+    source:
+      path: ../components/wifi_manager
+      type: local
+    version: '*'
 direct_dependencies:
 - idf
 - netsender
-manifest_hash: a8a6a1609303151b0339f132002fe5e603d5eb4d4318c5f276c2bba1f4f2f46d
+- wifi_manager
+manifest_hash: 5a807a34238ef5a430664ee5b5e2fd80a8e9e521922f696ce572e52fb880dfb9
 target: esp32
 version: 3.0.0

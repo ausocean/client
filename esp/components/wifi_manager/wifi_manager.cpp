@@ -1,6 +1,6 @@
 /*
   Name:
-    wifi.cpp - wifi implementation for CuttleOS.
+    wifi_manager.cpp - wifi management for ESP devices.
 
   Authors:
     David Sutton <davidsutton@ausocean.org>
@@ -24,7 +24,7 @@
     <http://www.gnu.org/licenses/>.
 */
 
-#include "wifi.hpp"
+#include "wifi_manager.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -39,12 +39,14 @@
 #include "freertos/idf_additions.h"
 #include "freertos/projdefs.h"
 
-#include "events.hpp"
 #include "portmacro.h"
 #include "sdkconfig.h"
 
 // Logging Tag.
 static auto TAG = "WiFi";
+
+// Define event base for the wifi manager.
+ESP_EVENT_DEFINE_BASE(WIFI_MANAGER_EVENT);
 
 // Event group to handle synchronisation between tasks.
 static EventGroupHandle_t s_wifi_event_group;
@@ -88,9 +90,9 @@ static void event_handler(void *arg, esp_event_base_t event_base, int32_t event_
                     constexpr auto MAX_CREDS_SIZE = WIFI_MAX_SSID_LEN + WIFI_MAX_PASS_LEN + 2;
                     char creds[MAX_CREDS_SIZE];
                     snprintf(creds, MAX_CREDS_SIZE, "%s,%s", CONFIG_WIFI_DEFAULT_SSID, CONFIG_WIFI_DEFAULT_PASS);
-                    wifi_set_credentials(creds);
+                    wifi_manager::set_credentials(creds);
                 } else {
-                    esp_event_post(CUTTLE_OS_EVENTS, EventID::NETWORK_FAILED, nullptr, 0, portMAX_DELAY);
+                    esp_event_post(WIFI_MANAGER_EVENT, wifi_manager::WIFI_FAILED, nullptr, 0, portMAX_DELAY);
                 }
                 break;
             } else
@@ -116,7 +118,7 @@ static void event_handler(void *arg, esp_event_base_t event_base, int32_t event_
     }
 }
 
-esp_err_t _wifi_wait_connected()
+esp_err_t wifi_wait_connected()
 {
     // Wait for wifi connection.
     // TODO: Consider offline mode, and when to transition.
@@ -133,7 +135,7 @@ esp_err_t _wifi_wait_connected()
     return ESP_OK;
 }
 
-esp_err_t init_wifi()
+esp_err_t wifi_manager::init()
 {
     s_wifi_event_group = xEventGroupCreate();
 
@@ -196,14 +198,14 @@ esp_err_t init_wifi()
     }
 }
 
-esp_err_t wifi_off()
+esp_err_t wifi_manager::off()
 {
     xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
     xEventGroupSetBits(s_wifi_event_group, WIFI_DISABLED);
     return esp_wifi_stop();
 }
 
-esp_err_t wifi_on()
+esp_err_t wifi_manager::on()
 {
     xEventGroupClearBits(s_wifi_event_group, WIFI_DISABLED);
     auto err = esp_wifi_start();
@@ -215,7 +217,7 @@ esp_err_t wifi_on()
     return ESP_OK;
 }
 
-esp_err_t _use_default_creds(char *ssid, size_t ssid_size, char *pass, size_t pass_size)
+esp_err_t use_default_creds(char *ssid, size_t ssid_size, char *pass, size_t pass_size)
 {
     if (strlen(CONFIG_WIFI_DEFAULT_SSID) > ssid_size) {
         ESP_LOGW(TAG, "default credentials SSID too long");
@@ -230,7 +232,7 @@ esp_err_t _use_default_creds(char *ssid, size_t ssid_size, char *pass, size_t pa
     return ESP_OK;
 }
 
-esp_err_t wifi_set_credentials(const char *credentials)
+esp_err_t wifi_manager::set_credentials(const char *credentials)
 {
     char ssid[WIFI_MAX_SSID_LEN + 1] = {};
     char pass[WIFI_MAX_PASS_LEN + 1] = {};
@@ -238,7 +240,7 @@ esp_err_t wifi_set_credentials(const char *credentials)
     const char *sep = (credentials != nullptr) ? strchr(credentials, ',') : nullptr;
     // Must have a comma, non-empty SSID, and at least 8-char WPA2 password.
     if (sep == nullptr || sep == credentials || strlen(sep + 1) < 8) {
-        _use_default_creds(ssid, sizeof(ssid), pass, sizeof(pass));
+        use_default_creds(ssid, sizeof(ssid), pass, sizeof(pass));
     } else {
         size_t ssid_len = sep - credentials;
         size_t pass_len = strlen(sep + 1);
@@ -265,7 +267,7 @@ esp_err_t wifi_set_credentials(const char *credentials)
 
     ESP_LOGI(TAG, "trying to connect to: %s,%s", ssid, pass);
 
-    wifi_off();
+    off();
 
     auto err = esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
     if (err != ESP_OK) {
@@ -273,5 +275,5 @@ esp_err_t wifi_set_credentials(const char *credentials)
         return err;
     }
 
-    return wifi_on();
+    return on();
 }

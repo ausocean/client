@@ -35,7 +35,7 @@
 #include "controller_board.hpp"
 #include "netsender.hpp"
 #include "netsender_vars.hpp"
-#include "wifi.hpp"
+#include "wifi_manager.hpp"
 
 // Logging tag.
 static auto TAG = "NetSender Helper";
@@ -120,7 +120,7 @@ std::optional<int32_t> load_stored_vars()
 esp_err_t config_callback(netsender_configuration_t *config)
 {
     // Update WiFi connection.
-    return wifi_set_credentials(config->wifi);
+    return wifi_manager::set_credentials(config->wifi);
 }
 
 std::optional<long long> read_battery_pin() { return hw.battery_voltage(); }
