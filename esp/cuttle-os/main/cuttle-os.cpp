@@ -59,8 +59,15 @@ void app_main(void)
     ESP_LOGI(LOG_TAG, "ICD Version: %s", netsender::ICD_VERSION);
     ESP_LOGI(LOG_TAG, "NetSender Version: %s", NETSENDER_VERSION);
 
+    ESP_LOGI(LOG_TAG, "Initialising Event Bus");
+    auto err = init_events();
+    if (err != ESP_OK) {
+        while (true);
+    }
+    ESP_LOGI(LOG_TAG, "Event Bus Initialised");
+
     ESP_LOGI(LOG_TAG, "Initialising WiFi manager");
-    auto err = wifi_manager::init();
+    err = wifi_manager::init();
     if (err != ESP_OK) {
         while (true);
     }

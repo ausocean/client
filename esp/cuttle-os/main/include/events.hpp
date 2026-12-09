@@ -28,6 +28,7 @@
 
 #include <cstdint>
 
+#include "esp_err.h"
 #include "esp_event_base.h"
 
 // CuttleOS Event base.
@@ -36,8 +37,13 @@ ESP_EVENT_DECLARE_BASE(CUTTLE_OS_EVENTS);
 /**
  * @brief defines the ID of events in the system.
  */
-enum EventID : int32_t {
+enum EventID : int8_t {
     BATT_LOW_VOLTAGE,
     BATT_VOLTAGE_RECOVERED,
     NETWORK_FAILED,
 };
+
+/**
+ * @brief initialises the system event bus.
+ */
+esp_err_t init_events();
