@@ -260,7 +260,7 @@ esp_err_t ControllerBoard::init()
         .unit_id = ADC_UNIT_2,
         .ulp_mode = ADC_ULP_MODE_DISABLE,
     };
-#pragma clang diagnostic pop
+#pragma GCC diagnostic pop
 
     auto err = adc_oneshot_new_unit(&init_config1, &battery_handle);
     if (err != ESP_OK) {
