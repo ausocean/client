@@ -9,6 +9,12 @@ dependencies:
       path: ../components/netsender
       type: local
     version: '*'
+  ns_alarm:
+    dependencies: []
+    source:
+      path: ../components/ns_alarm
+      type: local
+    version: '*'
   wifi_manager:
     dependencies: []
     source:
@@ -18,7 +24,8 @@ dependencies:
 direct_dependencies:
 - idf
 - netsender
+- ns_alarm
 - wifi_manager
-manifest_hash: 5a807a34238ef5a430664ee5b5e2fd80a8e9e521922f696ce572e52fb880dfb9
+manifest_hash: 2ee374823c2fa2dc259d21e5ed5cd39da87905f88773b9ff336abc7fb91134e1
 target: esp32
 version: 3.0.0

@@ -36,6 +36,7 @@
 #include "include/netsender_helpers.hpp"
 #include "include/netsender_vars.hpp"
 #include "netsender.hpp"
+#include "ns_alarm.hpp"
 #include "portmacro.h"
 #include "wifi_manager.hpp"
 
@@ -84,6 +85,10 @@ void app_main(void)
     }
     ESP_LOGI(LOG_TAG, "HW initialised");
 
+    ESP_LOGI(LOG_TAG, "Initialising Alarm");
+    ns_alarm.init();
+    ESP_LOGI(LOG_TAG, "Alarm initialised");
+
     // Register variable parser.
     err = ns.register_variable_parser(parse_vars);
     if (err != ESP_OK) {
@@ -121,17 +126,19 @@ void app_main(void)
             vTaskDelay(pdMS_TO_TICKS(5000));
             continue;
         }
+        ns_alarm.alarm_period = vars->AlarmPeriod;
+        ns_alarm.auto_restart = vars->AutoRestart;
 
         // Check the battery voltage.
         auto voltage = hw.battery_voltage();
         if (!voltage.has_value()) {
             ESP_LOGW(LOG_TAG, "hardware battery voltage returned no value");
         } else if (voltage <= vars->AlarmVoltage) {
-            // Post a low-voltage event.
-            esp_event_post(CUTTLE_OS_EVENTS, EventID::BATT_LOW_VOLTAGE, nullptr, 0, portMAX_DELAY);
+            ESP_LOGI(LOG_TAG, "voltage dropped below alarm voltage, alarming");
+            ns_alarm.set(false);
         } else if (voltage > vars->AlarmRecoveryVoltage) {
-            // Post a voltage recovered event.
-            esp_event_post(CUTTLE_OS_EVENTS, EventID::BATT_VOLTAGE_RECOVERED, nullptr, 0, portMAX_DELAY);
+            ESP_LOGI(LOG_TAG, "voltage rose above recovery voltage, clearing alarm");
+            ns_alarm.clear();
         }
     }
 }
