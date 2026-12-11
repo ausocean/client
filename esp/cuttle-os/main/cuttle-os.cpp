@@ -45,7 +45,7 @@ extern "C" {
 void app_main();
 }
 
-static constexpr auto CUTTLE_OS_VERSION = "0.1.0";
+static constexpr auto CUTTLE_OS_VERSION = "0.2.0";
 
 // Logging tag.
 static constexpr auto LOG_TAG = "CuttleOS";

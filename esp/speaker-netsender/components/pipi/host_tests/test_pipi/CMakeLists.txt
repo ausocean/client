@@ -6,7 +6,8 @@ set(ENABLE_TESTS ON CACHE BOOL "Enable GoogleTest unit tests" FORCE)
 
 # Append extra component directories so IDF can find our local components.
 list(APPEND EXTRA_COMPONENT_DIRS
-    "../../../"         # Project component directory.
+    "../../../"                     # Project component directory.
+    "../../../../../components"     # Shared ESP component directory (gtest).
 )
 
 # RUNNING_UNIT_TESTS is used by pipi to expose internals to the test fixtures.

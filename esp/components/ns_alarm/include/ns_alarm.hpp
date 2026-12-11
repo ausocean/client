@@ -80,6 +80,21 @@ class Alarm {
      */
     void clear();
 
+    /**
+     * @brief returns true if the alarm is currently set.
+     */
+    bool alarmed() const;
+
+    /**
+     * @brief returns true if the current alarm is transient.
+     */
+    bool transient() const;
+
+    /**
+     * @brief returns the number of alarms raised since start.
+     */
+    uint8_t alarm_count() const;
+
   private:
     /**
      * @brief Alarm state.
@@ -99,7 +114,7 @@ class Alarm {
     /**
      * @brief mutex for timing control.
      */
-    std::mutex mu;
+    mutable std::mutex mu;
 
     /**
      * @brief clears the alarm with a parent function that already has a lock.
@@ -119,7 +134,7 @@ class Alarm {
     /**
      * @brief handle used for alarm timing.
      */
-    esp_timer_handle_t transient_timer_handle;
+    esp_timer_handle_t transient_timer_handle = nullptr;
 
     /**
      * @brief starts the auto restart timer.
@@ -131,5 +146,5 @@ class Alarm {
     /**
      * @brief handle used for restart timing.
      */
-    esp_timer_handle_t restart_timer_handle;
+    esp_timer_handle_t restart_timer_handle = nullptr;
 };

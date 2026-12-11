@@ -98,6 +98,24 @@ void Alarm::clear()
     clear_locked();
 }
 
+bool Alarm::alarmed() const
+{
+    std::scoped_lock<std::mutex> lock(this->mu);
+    return this->is_alarmed;
+}
+
+bool Alarm::transient() const
+{
+    std::scoped_lock<std::mutex> lock(this->mu);
+    return this->is_transient;
+}
+
+uint8_t Alarm::alarm_count() const
+{
+    std::scoped_lock<std::mutex> lock(this->mu);
+    return this->count;
+}
+
 void Alarm::clear_locked()
 {
     this->is_alarmed = false;
