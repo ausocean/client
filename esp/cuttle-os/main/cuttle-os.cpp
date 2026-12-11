@@ -55,53 +55,30 @@ static Netsender ns;
 
 void app_main(void)
 {
-    ESP_LOGI(LOG_TAG, "CuttleOS initialising...");
     ESP_LOGI(LOG_TAG, "CuttleOS Version: %s", CUTTLE_OS_VERSION);
     ESP_LOGI(LOG_TAG, "ICD Version: %s", netsender::ICD_VERSION);
     ESP_LOGI(LOG_TAG, "NetSender Version: %s", NETSENDER_VERSION);
 
-    ESP_LOGI(LOG_TAG, "Initialising Event Bus");
-    auto err = init_events();
-    if (err != ESP_OK) {
-        while (true);
-    }
-    ESP_LOGI(LOG_TAG, "Event Bus Initialised");
+    ESP_LOGD(LOG_TAG, "Initialising Event Bus");
+    ESP_ERROR_CHECK(init_events());
 
-    ESP_LOGI(LOG_TAG, "Initialising WiFi manager");
-    err = wifi_manager::init();
+    ESP_LOGD(LOG_TAG, "Initialising WiFi manager");
+    ESP_ERROR_CHECK(wifi_manager::init());
+    auto err = wifi_manager::set_credentials(ns.get_wifi_credentials());
     if (err != ESP_OK) {
-        while (true);
+        ESP_LOGW(LOG_TAG, "unable to set wifi credentials: %d", esp_err_to_name(err));
     }
-    err = wifi_manager::set_credentials(ns.get_wifi_credentials());
-    if (err != ESP_OK) {
-        while (true);
-    }
-    ESP_LOGI(LOG_TAG, "WiFi initialised");
 
-    ESP_LOGI(LOG_TAG, "Initialising HW");
-    err = hw.init();
-    if (err != ESP_OK) {
-        while (true);
-    }
-    ESP_LOGI(LOG_TAG, "HW initialised");
+    ESP_LOGD(LOG_TAG, "Initialising HW");
+    ESP_ERROR_CHECK(hw.init());
 
-    ESP_LOGI(LOG_TAG, "Initialising Alarm");
+    ESP_LOGD(LOG_TAG, "Initialising Alarm");
     ns_alarm.init();
-    ESP_LOGI(LOG_TAG, "Alarm initialised");
 
-    // Register variable parser.
-    err = ns.register_variable_parser(parse_vars);
-    if (err != ESP_OK) {
-        ESP_LOGE(LOG_TAG, "Unable to register NetSender variable parser: %s", esp_err_to_name(err));
-        while (true);
-    }
+    ESP_LOGI(LOG_TAG, "CuttleOS Initialised");
 
-    // Register config callback.
-    err = ns.register_config_callback(config_callback);
-    if (err != ESP_OK) {
-        ESP_LOGE(LOG_TAG, "Unable to register config callback function: %s", esp_err_to_name(err));
-        while (true);
-    }
+    ESP_ERROR_CHECK(ns.register_variable_parser(parse_vars));
+    ESP_ERROR_CHECK(ns.register_config_callback(config_callback));
 
     // Load stored variables.
     auto vs = load_stored_vars();
