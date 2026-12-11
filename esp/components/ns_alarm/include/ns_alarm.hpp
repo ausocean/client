@@ -27,6 +27,9 @@
 #pragma once
 
 #include <cstdint>
+#include <mutex>
+
+#include "esp_timer.h"
 
 // Forward declarations.
 class Alarm;
@@ -42,9 +45,14 @@ extern Alarm ns_alarm;
 class Alarm {
   public:
     /**
+     * @brief initialises the alarm.
+     */
+    void init();
+
+    /**
      * @brief the configured length in seconds of a transient alarm.
      */
-    uint32_t alarm_period = 5; // TODO: use kconfig default value.
+    uint64_t alarm_period = 5; // TODO: use kconfig default value.
 
     /**
      * @brief the configured length in seconds until a system reboot.
@@ -53,7 +61,7 @@ class Alarm {
      * time, a system reboot will be requested. If the alarm condition still
      * exists after the reboot, the alarm should be re-armed.
      */
-    uint32_t auto_restart = 600; // TODO: use kconfig default value.
+    uint64_t auto_restart = 600; // TODO: use kconfig default value.
 
     /**
      * @brief default constructor.
@@ -89,7 +97,39 @@ class Alarm {
     uint8_t count = 0;
 
     /**
-     * @brief start time of last set alarm in microseconds since start.
+     * @brief mutex for timing control.
      */
-    int64_t started = INT64_MIN;
+    std::mutex mu;
+
+    /**
+     * @brief clears the alarm with a parent function that already has a lock.
+     *
+     * This function should only be called by other methods which have already
+     * obtained the lock on mu.
+     */
+    void clear_locked();
+
+    /**
+     * @brief starts the transient timer.
+     */
+    void start_transient_timer();
+
+    static void transient_alarm_callback(void *arg);
+
+    /**
+     * @brief handle used for alarm timing.
+     */
+    esp_timer_handle_t transient_timer_handle;
+
+    /**
+     * @brief starts the auto restart timer.
+     */
+    void start_restart_timer();
+
+    static void restart_alarm_callback(void *arg);
+
+    /**
+     * @brief handle used for restart timing.
+     */
+    esp_timer_handle_t restart_timer_handle;
 };
