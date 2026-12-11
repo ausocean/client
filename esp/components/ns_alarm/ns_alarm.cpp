@@ -1,6 +1,6 @@
 /*
   Name:
-    alarm.cpp - alarm management for CuttleOS controller.
+    ns_alarm.cpp - alarm management for NetSender clients.
 
   Authors:
     David Sutton <davidsutton@ausocean.org>
@@ -24,11 +24,10 @@
     <http://www.gnu.org/licenses/>.
 */
 
-#include "alarm.hpp"
+#include "include/ns_alarm.hpp"
 
 #include <cstdint>
 
-#include "esp_log.h"
 #include "esp_timer.h"
 
 Alarm ns_alarm;
@@ -38,101 +37,25 @@ constexpr auto TAG = "Alarm";
 
 Alarm::Alarm() {}
 
-void Alarm::set(REASON reason)
+void Alarm::set(const bool transient)
 {
-    if (this->is_alarmed) {
-        // Check alarm priority.
-        if (reason == REASON::NONE) {
-            // This doesn't make sense, warn but continue.
-            ESP_LOGW(TAG, "Reason 'NONE' passed to alarm set");
-        } else if (reason < this->reason) {
-            ESP_LOGI(TAG, "Alarm reason overwritten by higher priority, old: %d, new: %d", this->reason, reason);
-        } else {
-            ESP_LOGI(TAG, "Alarm already triggered, not being overwritten by lower priority reason");
-            return;
-        }
-    }
-    this->is_alarmed = true;  // Set alarm.
-    this->reason = reason;    // Set the alarm reason.
-    this->expiry = INT64_MAX; // Set the expiry to MAX (unused).
-    this->count++;
-}
-
-void Alarm::set(REASON reason, int64_t expiry)
-{
-    if (this->is_alarmed) {
-        // Check alarm priority.
-        if (reason == REASON::NONE) {
-            // This doesn't make sense, warn but continue.
-            ESP_LOGW(TAG, "Reason 'NONE' passed to alarm set");
-        } else if (reason < this->reason) {
-            ESP_LOGI(TAG, "Alarm reason overwritten by higher priority, old: %d, new: %d", this->reason, reason);
-        } else {
-            ESP_LOGI(TAG, "Alarm already triggered, not being overwritten by lower priority reason");
-            return;
-        }
-    }
     this->is_alarmed = true; // Set alarm.
-    this->reason = reason;   // Set the alarm reason.
-
-    // Ensure the expiry is in the future.
-    auto now = esp_timer_get_time();
-    if (expiry <= now) {
-        constexpr auto default_timeout = 5; // Minutes.
-        expiry = now + default_timeout * 1000 * 1000 * 60;
+    if (this->is_transient) {
+        // Only overwrite transient alarms. We don't want a transient alarm to
+        // overwrite a non-transient alarm, which then results in an early
+        // clear.
+        this->is_transient = transient;
     }
-    this->expiry = expiry; // Set expiry.
-
-    this->count++; // Increment alarm counter.
-}
-
-bool Alarm::is_set()
-{
-    auto now = esp_timer_get_time();
-    if (now >= this->expiry) {
-        this->is_alarmed = false;
-        this->expiry = INT64_MIN;
+    if (!this->is_alarmed) {
+        // Only start the timer if the alarm isn't already set.
+        this->started = esp_timer_get_time();
     }
-    return this->is_alarmed;
-}
-
-void Alarm::event_handler(void *handler_arg, esp_event_base_t base, int32_t id, void *event_data)
-{
-    if (base != CUTTLE_OS_EVENTS) {
-        ESP_LOGW(TAG, "CutttleOS event expected, got: %d", base);
-        return;
-    }
-
-    switch (id) {
-    case EventID::BATT_LOW_VOLTAGE:
-        // Low battery alarm doesn't time out, it only recovers once the
-        // voltage recovers.
-        this->set(Alarm::REASON::LOW_BATTERY);
-    case EventID::BATT_VOLTAGE_RECOVERED:
-        // TODO: Consider case where low battery overwrote a different alarm.
-        this->clear();
-    case EventID::NETWORK_FAILED: {
-        auto now = esp_timer_get_time();
-        auto alarm_period = 5; // 5 minutes.
-
-        auto vars = get_vars();
-        if (vars.has_value()) {
-            alarm_period = vars->AlarmPeriod;
-        }
-
-        // Set the expiry to alarm_period minutes into the future.
-        // expiry is set in us.
-        auto expiry = now + alarm_period * 60 * 1000 * 1000;
-
-        this->set(Alarm::REASON::NETWORK, expiry);
-    }
-    default:
-        ESP_LOGW(TAG, "unhandled event");
-    }
+    this->count++; // Increment the alarm counter.
 }
 
 void Alarm::clear()
 {
-    this->is_alarmed = false; // Clear alarm.
-    this->expiry = INT64_MIN; // Clear expiry.
+    this->is_alarmed = false;  // Clear alarm.
+    this->is_transient = true; // Logic won't overwrite a non-transient alarm.
+    this->started = INT64_MIN;
 }

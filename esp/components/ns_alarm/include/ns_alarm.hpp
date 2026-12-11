@@ -1,6 +1,6 @@
 /*
   Name:
-    alarm.hpp - alarm management for CuttleOS controller.
+    ns_alarm.hpp - alarm management for NetSender clients.
 
   Authors:
     David Sutton <davidsutton@ausocean.org>
@@ -37,51 +37,35 @@ extern Alarm ns_alarm;
 /**
  * @brief Alarm handles the state of the system alarm.
  *
- * The system alarm is a feature where power to external devices is cut, either
- * to save power in the case of a low power alarm, or to force-reset devices
- * including the networking.
- *
- * Simultaneous alarms are not supported, however, priority will be considered
- * based on the behaviour of each alarm type. A higher-priority reason
- * overwrites a lower-priority one:
- * `LOW_BATTERY > NETWORK > USER_TRIGGERED`
+ * See: docs.ausocean.org/netsender/extensions/alarm.html
  */
 class Alarm {
   public:
     /**
-     * @brief initialise alarm.
+     * @brief the configured length in seconds of a transient alarm.
+     */
+    uint32_t alarm_period = 5; // TODO: use kconfig default value.
+
+    /**
+     * @brief the configured length in seconds until a system reboot.
+     *
+     * If an alarm is in a triggered state for longer than the auto-restart
+     * time, a system reboot will be requested. If the alarm condition still
+     * exists after the reboot, the alarm should be re-armed.
+     */
+    uint32_t auto_restart = 600; // TODO: use kconfig default value.
+
+    /**
+     * @brief default constructor.
      */
     Alarm();
 
-    /*
-     * @brief reasons for alarming.
-     */
-    enum REASON : uint8_t {
-        NONE = 0,       /*< There is no alarm set */
-        LOW_BATTERY,    /*< The battery dropped below the low voltage threshold */
-        NETWORK,        /*< Too many network requests have failed */
-        USER_TRIGGERED, /*< Manually triggered alarm by a user */
-    };
-
     /**
-     * @brief set alarm with a reason.
+     * @brief set alarm.
      *
-     * @param[in] reason reason for setting alarm.
+     * @param[in] transient is the alarm temporary and expire after a given time.
      */
-    void set(REASON reason);
-
-    /**
-     * @brief set alarm with reason and expiration time.
-     *
-     * @param[in] reason reason for setting alarm.
-     * @param[in] expiry when the current alarm will expire.
-     */
-    void set(REASON reason, int64_t expiry);
-
-    /**
-     * @brief check to see if the alarm is currently set.
-     */
-    bool is_set();
+    void set(const bool transient);
 
     /**
      * @brief clear alarm
@@ -92,7 +76,12 @@ class Alarm {
     /**
      * @brief Alarm state.
      */
-    bool is_alarmed = 0;
+    bool is_alarmed = false;
+
+    /**
+     * @brief is the alarm transient.
+     */
+    bool is_transient = false;
 
     /**
      * @brief count of alarms since start.
@@ -100,19 +89,7 @@ class Alarm {
     uint8_t count = 0;
 
     /**
-     * @brief expiry time of last set alarm in microseconds since start.
+     * @brief start time of last set alarm in microseconds since start.
      */
-    int64_t expiry = INT64_MIN;
-
-    /**
-     * @brief alarm reason.
-     *
-     * @see REASON
-     */
-    REASON reason = REASON::NONE;
-
-    /**
-     * @brief handles CuttleOS events and checks for alarm triggers.
-     */
-    void event_handler(void *handler_arg, esp_event_base_t base, int32_t id, void *event_data);
+    int64_t started = INT64_MIN;
 };
