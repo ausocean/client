@@ -32,6 +32,7 @@
 #include "esp_log.h"
 #include "freertos/idf_additions.h"
 
+#include "ns_alarm.hpp"
 #include "portmacro.h"
 #include "wifi_manager.hpp"
 
@@ -41,7 +42,7 @@ ESP_EVENT_DEFINE_BASE(CUTTLE_OS_EVENTS);
 static constexpr auto TAG = "Event";
 
 /**
- * @brief handles events on the wifi_manager event bus and forwards them to the cuttle os event bus.
+ * @brief handles events on the wifi_manager event bus.
  */
 void wifi_manager_event_loop(void *handler_arg, esp_event_base_t base, int32_t id, void *event_data)
 {
@@ -53,7 +54,7 @@ void wifi_manager_event_loop(void *handler_arg, esp_event_base_t base, int32_t i
     // Forward the event.
     switch (id) {
     case wifi_manager::WIFI_FAILED:
-        esp_event_post(CUTTLE_OS_EVENTS, EventID::NETWORK_FAILED, nullptr, 0, portMAX_DELAY);
+        ns_alarm.set(true);
         break;
     default:
         ESP_LOGW(TAG, "unexpected event id: %d", id);

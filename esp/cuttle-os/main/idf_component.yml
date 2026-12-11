@@ -18,3 +18,5 @@ dependencies:
     path: ../../components/netsender
   wifi_manager:
     path: ../../components/wifi_manager
+  ns_alarm:
+    path: ../../components/ns_alarm

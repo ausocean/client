@@ -5,7 +5,6 @@ idf_component_register(
     "cuttle-os.cpp"
     "src/victron_ble.cpp"
     "src/netsender_helpers.cpp"
-    "src/alarm.cpp"
     "src/events.cpp"
     "${BOARD_SRC}"
   INCLUDE_DIRS
