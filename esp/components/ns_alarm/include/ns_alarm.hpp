@@ -28,7 +28,11 @@
 
 #include <cstdint>
 
-#include "esp_event_base.h"
+// Forward declarations.
+class Alarm;
+
+// Singleton instance of the alarm.
+extern Alarm ns_alarm;
 
 /**
  * @brief Alarm handles the state of the system alarm.

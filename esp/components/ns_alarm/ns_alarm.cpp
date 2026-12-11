@@ -31,9 +31,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 
-#include "events.hpp"
-#include "netsender_helpers.hpp"
-#include "netsender_vars.hpp"
+Alarm ns_alarm;
 
 // Logging Tag.
 constexpr auto TAG = "Alarm";
