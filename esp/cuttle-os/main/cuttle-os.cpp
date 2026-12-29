@@ -63,11 +63,14 @@ void app_main(void)
     ESP_ERROR_CHECK(init_events());
 
     ESP_LOGD(LOG_TAG, "Initialising WiFi manager");
-    ESP_ERROR_CHECK(wifi_manager::init());
-    auto err = wifi_manager::set_credentials(ns.get_wifi_credentials());
+    ESP_ERROR_CHECK(wifi_man.init());
+    // Get wifi lock.
+    auto lock = wifi_man.get_wifi_lock();
+    auto err = wifi_man.set_credentials(lock, ns.get_wifi_credentials());
     if (err != ESP_OK) {
         ESP_LOGW(LOG_TAG, "unable to set wifi credentials: %d", esp_err_to_name(err));
     }
+    lock.unlock();
 
     ESP_LOGD(LOG_TAG, "Initialising HW");
     ESP_ERROR_CHECK(hw.init());
@@ -79,6 +82,7 @@ void app_main(void)
 
     ESP_ERROR_CHECK(ns.register_variable_parser(parse_vars));
     ESP_ERROR_CHECK(ns.register_config_callback(config_callback));
+    ns.register_network_hook(get_network_lock);
 
     // Load stored variables.
     auto vs = load_stored_vars();
@@ -117,5 +121,7 @@ void app_main(void)
             ESP_LOGI(LOG_TAG, "voltage rose above recovery voltage, clearing alarm");
             ns_alarm.clear();
         }
+
+        vTaskDelay(pdMS_TO_TICKS(30'000));
     }
 }

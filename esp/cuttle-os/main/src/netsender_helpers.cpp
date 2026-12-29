@@ -119,8 +119,10 @@ std::optional<int32_t> load_stored_vars()
 
 esp_err_t config_callback(netsender_configuration_t *config)
 {
+    // Get wifi lock.
+    auto lock = wifi_man.get_wifi_lock();
     // Update WiFi connection.
-    return wifi_manager::set_credentials(config->wifi);
+    return wifi_man.set_credentials(lock, config->wifi);
 }
 
 std::optional<long long> read_battery_pin() { return hw.battery_voltage(); }
@@ -130,4 +132,14 @@ std::optional<netsender::device_var_state_t> get_vars()
     std::scoped_lock<std::mutex> lock(vars_mutex);
     auto copy = vars;
     return copy;
+}
+
+std::optional<std::unique_lock<std::mutex>> get_network_lock()
+{
+    auto lock = wifi_man.get_wifi_lock();
+    auto err = wifi_man.on(lock);
+    if (err != ESP_OK) {
+        return std::nullopt;
+    }
+    return lock;
 }

@@ -1,0 +1,6 @@
+CompileFlags:
+  Remove: [-f*, -m*]
+  CompilationDatabase: "./build"
+  BuiltinHeaders: QueryDriver
+Diagnostics:
+  UnusedIncludes: Strict

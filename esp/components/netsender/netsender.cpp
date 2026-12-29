@@ -38,11 +38,13 @@
 #include <cstdlib>
 #include <ctype.h>
 #include <mutex>
+#include <optional>
 #include <ratio>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/param.h>
+#include <utility>
 #include <vector>
 
 #include "esp_err.h"
@@ -327,11 +329,14 @@ void Netsender::start()
                                   NETSENDER_TASK_PRIORITY, ns_stack, &xTaskBuffer, NETSENDER_TASK_CORE);
 }
 
+void Netsender::register_network_hook(AcquireNetFn fn) { acquire_net = std::move(fn); }
+
 Netsender::~Netsender() {}
 
 esp_err_t http_event_handler(esp_http_client_event_t *evt)
 {
-    static char *output_buffer; // Buffer to store response of http request from event handler
+    static char *output_buffer; // Buffer to store response of http request from
+                                // event handler
     static int output_len;      // Stores number of bytes read
     switch (evt->event_id) {
     case HTTP_EVENT_ERROR:
@@ -354,19 +359,21 @@ esp_err_t http_event_handler(esp_http_client_event_t *evt)
                 memset(evt->user_data, 0, CONFIG_NETSENDER_MAX_HTTP_OUTPUT_BUFFER);
             }
 
-            // NOTE: We will assume that the response is not chunked, as responses from
-            // the server should be minimal.
+            // NOTE: We will assume that the response is not chunked, as responses
+            // from the server should be minimal.
 
             // If user_data buffer is configured, copy the response into the buffer
             int copy_len = 0;
             if (evt->user_data) {
-                // The last byte in evt->user_data is kept for the NULL character in case of out-of-bound access.
+                // The last byte in evt->user_data is kept for the NULL character in
+                // case of out-of-bound access.
                 copy_len = MIN(evt->data_len, (CONFIG_NETSENDER_MAX_HTTP_OUTPUT_BUFFER - output_len));
                 if (copy_len) {
                     memcpy((char *)evt->user_data + output_len, evt->data, copy_len);
                 }
             } else {
-                ESP_LOGE(TAG, "client requests must attach user_data array to handle response body");
+                ESP_LOGE(TAG, "client requests must attach user_data array to handle "
+                              "response body");
             }
             output_len += copy_len;
         }
@@ -446,12 +453,22 @@ esp_err_t Netsender::req_config()
         return err;
     }
 
+    std::optional<std::unique_lock<std::mutex>> net_lock;
+    if (acquire_net) {
+        net_lock = this->acquire_net();
+        if (!net_lock.has_value()) {
+            return ESP_ERR_INVALID_STATE;
+        }
+    }
+
     // Send the request.
     err = esp_http_client_perform(this->http_handle);
+    esp_http_client_close(this->http_handle);
     if (err != ESP_OK) {
         lock.unlock();
         return err;
     }
+    net_lock.reset();
 
     // Check the status code.
     // TODO: Handle other status codes.
@@ -659,12 +676,22 @@ esp_err_t Netsender::req_poll()
         }
     }
 
+    std::optional<std::unique_lock<std::mutex>> net_lock;
+    if (acquire_net) {
+        net_lock = this->acquire_net();
+        if (!net_lock.has_value()) {
+            return ESP_ERR_INVALID_STATE;
+        }
+    }
+
     // Send the request.
     err = esp_http_client_perform(this->http_handle);
+    esp_http_client_close(this->http_handle);
     if (err != ESP_OK) {
         lock.unlock();
         return err;
     }
+    net_lock.reset();
 
     // Clear post data.
     err = esp_http_client_set_post_field(this->http_handle, NULL, 0);
@@ -758,12 +785,22 @@ esp_err_t Netsender::req_vars()
         return err;
     }
 
+    std::optional<std::unique_lock<std::mutex>> net_lock;
+    if (acquire_net) {
+        net_lock = this->acquire_net();
+        if (!net_lock.has_value()) {
+            return ESP_ERR_INVALID_STATE;
+        }
+    }
+
     // Send the request.
     err = esp_http_client_perform(this->http_handle);
+    esp_http_client_close(this->http_handle);
     if (err != ESP_OK) {
         lock.unlock();
         return err;
     }
+    net_lock.reset();
 
     // Check the status code.
     // TODO: Handle other status codes.

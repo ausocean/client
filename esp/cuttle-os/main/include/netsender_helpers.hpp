@@ -27,6 +27,8 @@
 #pragma once
 
 #include <cstdint>
+#include <mutex>
+#include <optional>
 
 #include "netsender.hpp"
 #include "netsender_vars.hpp"
@@ -77,6 +79,13 @@ std::optional<long long> read_battery_pin();
 /**
  * @brief returns a read only copy of the current netsender variables.
  *
- * @ return A copy of the current variable state.
+ * @return A copy of the current variable state.
  */
 std::optional<netsender::device_var_state_t> get_vars();
+
+/**
+ * @brief network hook to get a lock on the network resource.
+ *
+ * @return a unique lock to verify ownership of the current network lock.
+ */
+std::optional<std::unique_lock<std::mutex>> get_network_lock();

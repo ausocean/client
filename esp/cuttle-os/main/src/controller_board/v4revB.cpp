@@ -305,7 +305,9 @@ std::optional<int32_t> ControllerBoard::battery_voltage()
         ESP_LOGW(TAG, "falling back to ADC reading");
     }
 
-    auto err = wifi_manager::off();
+    // Get wifi lock.
+    auto lock = wifi_man.get_wifi_lock();
+    auto err = wifi_man.off(lock);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "failed to turn wifi off: %s", esp_err_to_name(err));
         return std::nullopt;
@@ -326,10 +328,11 @@ std::optional<int32_t> ControllerBoard::battery_voltage()
         total += raw;
     }
 
-    auto err_wifi = wifi_manager::on();
+    auto err_wifi = wifi_man.on(lock);
     if (err_wifi != ESP_OK) {
         ESP_LOGE(TAG, "failed to turn wifi on: %s", esp_err_to_name(err_wifi));
     }
+    lock.unlock();
 
     if (err == ESP_OK) {
         raw = total / ADC_READ_COUNT;
