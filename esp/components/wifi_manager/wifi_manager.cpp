@@ -1,6 +1,6 @@
 /*
   Name:
-    wifi_manager.cpp - wifi management for ESP devices.
+    WifiManager.cpp - wifi management for ESP devices.
 
   Authors:
     David Sutton <davidsutton@ausocean.org>
@@ -26,8 +26,11 @@
 
 #include "wifi_manager.hpp"
 
+#include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <sys/param.h>
 
 #include "esp_err.h"
@@ -44,6 +47,9 @@
 
 // Logging Tag.
 static auto TAG = "WiFi";
+
+// WiFi Manager singleton.
+WifiManager wifi_man;
 
 // Define event base for the wifi manager.
 ESP_EVENT_DEFINE_BASE(WIFI_MANAGER_EVENT);
@@ -90,9 +96,11 @@ static void event_handler(void *arg, esp_event_base_t event_base, int32_t event_
                     constexpr auto MAX_CREDS_SIZE = WIFI_MAX_SSID_LEN + WIFI_MAX_PASS_LEN + 2;
                     char creds[MAX_CREDS_SIZE];
                     snprintf(creds, MAX_CREDS_SIZE, "%s,%s", CONFIG_WIFI_DEFAULT_SSID, CONFIG_WIFI_DEFAULT_PASS);
-                    wifi_manager::set_credentials(creds);
+                    // Get wifi lock.
+                    auto lock = wifi_man.get_wifi_lock();
+                    wifi_man.set_credentials(lock, creds);
                 } else {
-                    esp_event_post(WIFI_MANAGER_EVENT, wifi_manager::WIFI_FAILED, nullptr, 0, portMAX_DELAY);
+                    esp_event_post(WIFI_MANAGER_EVENT, WifiManager::WIFI_FAILED, nullptr, 0, portMAX_DELAY);
                 }
                 break;
             } else
@@ -135,7 +143,7 @@ esp_err_t wifi_wait_connected()
     return ESP_OK;
 }
 
-esp_err_t wifi_manager::init()
+esp_err_t WifiManager::init()
 {
     s_wifi_event_group = xEventGroupCreate();
 
@@ -191,30 +199,43 @@ esp_err_t wifi_manager::init()
         return err;
     }
 
-    return esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
+    err = esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "unable to set wifi config: %s", esp_err_to_name(err));
         return err;
     }
+    return ESP_OK;
 }
 
-esp_err_t wifi_manager::off()
+std::unique_lock<std::mutex> WifiManager::get_wifi_lock() { return std::unique_lock<std::mutex>(this->mu); }
+
+esp_err_t WifiManager::off(std::unique_lock<std::mutex> &lock)
 {
+    if (!lock.owns_lock() || lock.mutex() != &this->mu) {
+        // Caller does not own lock.
+        return ESP_FAIL;
+    }
+
     xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
     xEventGroupSetBits(s_wifi_event_group, WIFI_DISABLED);
     return esp_wifi_stop();
 }
 
-esp_err_t wifi_manager::on()
+esp_err_t WifiManager::on(std::unique_lock<std::mutex> &lock)
 {
+    if (!lock.owns_lock() || lock.mutex() != &this->mu) {
+        // Caller does not own lock.
+        return ESP_FAIL;
+    }
+
     xEventGroupClearBits(s_wifi_event_group, WIFI_DISABLED);
     auto err = esp_wifi_start();
     if (err != ESP_OK) {
         return err;
     }
 
-    xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, false, false, pdMS_TO_TICKS(5000));
-    return ESP_OK;
+    auto bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, false, false, pdMS_TO_TICKS(5000));
+    return (bits & WIFI_CONNECTED_BIT) ? ESP_OK : ESP_ERR_TIMEOUT;
 }
 
 esp_err_t use_default_creds(char *ssid, size_t ssid_size, char *pass, size_t pass_size)
@@ -227,13 +248,18 @@ esp_err_t use_default_creds(char *ssid, size_t ssid_size, char *pass, size_t pas
     if (strlen(CONFIG_WIFI_DEFAULT_PASS) > pass_size) {
         ESP_LOGW(TAG, "default credentials password too long");
     }
-    strlcpy(ssid, CONFIG_WIFI_DEFAULT_PASS, pass_size);
+    strlcpy(pass, CONFIG_WIFI_DEFAULT_PASS, pass_size);
 
     return ESP_OK;
 }
 
-esp_err_t wifi_manager::set_credentials(const char *credentials)
+esp_err_t WifiManager::set_credentials(std::unique_lock<std::mutex> &lock, const char *credentials)
 {
+    if (!lock.owns_lock() || lock.mutex() != &this->mu) {
+        // Caller does not own lock.
+        return ESP_FAIL;
+    }
+
     char ssid[WIFI_MAX_SSID_LEN + 1] = {};
     char pass[WIFI_MAX_PASS_LEN + 1] = {};
 
@@ -267,7 +293,7 @@ esp_err_t wifi_manager::set_credentials(const char *credentials)
 
     ESP_LOGI(TAG, "trying to connect to: %s,%s", ssid, pass);
 
-    off();
+    off(lock);
 
     auto err = esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
     if (err != ESP_OK) {
@@ -275,5 +301,5 @@ esp_err_t wifi_manager::set_credentials(const char *credentials)
         return err;
     }
 
-    return on();
+    return on(lock);
 }
