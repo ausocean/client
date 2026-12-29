@@ -139,6 +139,8 @@ bool netsender_extract_json(const char *json, const char *name, char *out, size_
 
 class Netsender {
   public:
+    using AcquireNetFn = std::function<std::optional<std::unique_lock<std::mutex>>()>;
+
     /**
      * @brief initialise the netsender client.
      *
@@ -169,14 +171,16 @@ class Netsender {
     /**
      * @brief register a callback to handle variable parsing.
      *
-     * @param parser_func callback function to be called with the var request response.
+     * @param parser_func callback function to be called with the var request
+     * response.
      */
     esp_err_t register_variable_parser(variable_parser_fn parser_func);
 
     /**
      * @brief register a callback to be called on config updates.
      *
-     * @param config_callback_func callback function to be called on the config update.
+     * @param config_callback_func callback function to be called on the config
+     * update.
      */
     esp_err_t register_config_callback(config_callback_fn config_callback_func);
 
@@ -198,6 +202,8 @@ class Netsender {
      * @brief start netsender task.
      */
     void start();
+
+    void register_network_hook(AcquireNetFn fn);
 
     ~Netsender();
 
@@ -321,4 +327,9 @@ class Netsender {
      * by calling register_config_callback()
      */
     config_callback_fn config_callback = nullptr;
+
+    /**
+     * @brief hook used to acquire the network.
+     */
+    AcquireNetFn acquire_net;
 };

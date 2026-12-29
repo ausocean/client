@@ -53,7 +53,7 @@ void wifi_manager_event_loop(void *handler_arg, esp_event_base_t base, int32_t i
 
     // Forward the event.
     switch (id) {
-    case wifi_manager::WIFI_FAILED:
+    case WifiManager::WIFI_FAILED:
         ns_alarm.set(true);
         break;
     default:
