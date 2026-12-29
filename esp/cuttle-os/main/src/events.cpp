@@ -63,24 +63,5 @@ void wifi_manager_event_loop(void *handler_arg, esp_event_base_t base, int32_t i
 
 esp_err_t init_events()
 {
-    // event loop settings.
-    esp_event_loop_args_t loop_args = {
-        .queue_size = 4,
-        .task_name = "wifi_manager_redirect",
-        .task_priority = 5,
-        .task_stack_size = 2048,
-        .task_core_id = tskNO_AFFINITY,
-    };
-    esp_event_loop_handle_t loop_handle;
-
-    // Create event loop.
-    auto err = esp_event_loop_create(&loop_args, &loop_handle);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "unable to create event loop: %s", esp_err_to_name(err));
-        return err;
-    }
-
-    // register event loop.
-    return esp_event_handler_register_with(loop_handle, WIFI_MANAGER_EVENT, ESP_EVENT_ANY_ID, wifi_manager_event_loop,
-                                           nullptr);
+    return esp_event_handler_register(WIFI_MANAGER_EVENT, ESP_EVENT_ANY_ID, wifi_manager_event_loop, nullptr);
 }
