@@ -27,6 +27,7 @@
 #pragma once
 
 #include <cstdint>
+#include <mutex>
 
 #include "esp_err.h"
 #include "esp_event_base.h"
@@ -34,49 +35,70 @@
 // Declare event base for the wifi manager.
 ESP_EVENT_DECLARE_BASE(WIFI_MANAGER_EVENT);
 
-namespace wifi_manager {
+// Forward declare class.
+class WifiManager;
+
+// WiFi Manager singleton.
+extern WifiManager wifi_man;
 
 /**
- * @brief event IDs for wifi_manager events.
+ * @brief wifi management for configuring, initialising, and synchronising.
  */
-enum event_id : uint8_t {
-    WIFI_FAILED, /* WiFi has failed to connect */
+class WifiManager {
+  public:
+    /**
+     * @brief event IDs for wifi_manager events.
+     */
+    enum event_id : uint8_t {
+        WIFI_FAILED, /* WiFi has failed to connect */
+    };
+
+    /**
+     * @brief Initialises WiFi
+     *
+     * @returns err
+     */
+    esp_err_t init();
+
+    /**
+     * @brief waits to get ownership of the lock before performing actions.
+     */
+    std::unique_lock<std::mutex> get_wifi_lock();
+
+    /**
+     * @brief turns off WiFi.
+     *
+     * wifi_off can be used to turn off wifi, and prevent reconnections. This can be
+     * used to temporarily disable wifi whilst making an ADC reading.
+     *
+     * @returns err
+     */
+    esp_err_t off(std::unique_lock<std::mutex> &lock);
+
+    /**
+     * @brief turns on and reconnects WiFi.
+     *
+     * wifi_on can be used to turn on wifi after it has been previously configured
+     * using init_wifi.
+     *
+     * @returns err
+     */
+    esp_err_t on(std::unique_lock<std::mutex> &lock);
+
+    /**
+     * @brief sets ssid and password for WiFi connections
+     *
+     * uses a comma separated ssid and pass (<SSID>,<PASS>)
+     *
+     * @returns err
+     */
+    esp_err_t set_credentials(std::unique_lock<std::mutex> &lock, const char *credentials);
+
+  private:
+    /**
+     * @brief mutex for wifi syncing.
+     *
+     * Callers can only perform actions if they own the lock.
+     */
+    mutable std::mutex mu;
 };
-
-/**
- * @brief Initialises WiFi
- *
- * @returns err
- */
-esp_err_t init();
-
-/**
- * @brief turns off WiFi.
- *
- * wifi_off can be used to turn off wifi, and prevent reconnections. This can be
- * used to temporarily disable wifi whilst making an ADC reading.
- *
- * @returns err
- */
-esp_err_t off();
-
-/**
- * @brief turns on and reconnects WiFi.
- *
- * wifi_on can be used to turn on wifi after it has been previously configured
- * using init_wifi.
- *
- * @returns err
- */
-esp_err_t on();
-
-/**
- * @brief sets ssid and password for WiFi connections
- *
- * uses a comma separated ssid and pass (<SSID>,<PASS>)
- *
- * @returns err
- */
-esp_err_t set_credentials(const char *credentials);
-
-} // namespace wifi_manager
