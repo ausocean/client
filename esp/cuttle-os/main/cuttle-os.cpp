@@ -59,9 +59,6 @@ void app_main(void)
     ESP_LOGI(LOG_TAG, "ICD Version: %s", netsender::ICD_VERSION);
     ESP_LOGI(LOG_TAG, "NetSender Version: %s", NETSENDER_VERSION);
 
-    ESP_LOGD(LOG_TAG, "Initialising Event Bus");
-    ESP_ERROR_CHECK(init_events());
-
     ESP_LOGD(LOG_TAG, "Initialising WiFi manager");
     ESP_ERROR_CHECK(wifi_man.init());
     // Get wifi lock.
@@ -71,6 +68,9 @@ void app_main(void)
         ESP_LOGW(LOG_TAG, "unable to set wifi credentials: %d", esp_err_to_name(err));
     }
     lock.unlock();
+
+    ESP_LOGD(LOG_TAG, "Initialising Event Bus");
+    ESP_ERROR_CHECK(init_events());
 
     ESP_LOGD(LOG_TAG, "Initialising HW");
     ESP_ERROR_CHECK(hw.init());
