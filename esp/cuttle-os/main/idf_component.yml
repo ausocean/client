@@ -20,3 +20,5 @@ dependencies:
     path: ../../components/wifi_manager
   ns_alarm:
     path: ../../components/ns_alarm
+  controller_board:
+    path: ../components/controller_board

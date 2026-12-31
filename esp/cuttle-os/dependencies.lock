@@ -1,4 +1,10 @@
 dependencies:
+  controller_board:
+    dependencies: []
+    source:
+      path: components/controller_board
+      type: local
+    version: '*'
   idf:
     source:
       type: idf
@@ -22,10 +28,11 @@ dependencies:
       type: local
     version: '*'
 direct_dependencies:
+- controller_board
 - idf
 - netsender
 - ns_alarm
 - wifi_manager
-manifest_hash: 2ee374823c2fa2dc259d21e5ed5cd39da87905f88773b9ff336abc7fb91134e1
+manifest_hash: 74ca164bc776e88359b369bc865902d16bc5b6db188efe0939dfbde5fac91ef3
 target: esp32
 version: 3.0.0

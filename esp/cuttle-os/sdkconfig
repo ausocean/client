@@ -718,6 +718,13 @@ CONFIG_WIFI_DEFAULT_PASS="netsender"
 # end of WiFi
 
 #
+# Controller Board
+#
+# default:
+CONFIG_CONTROLLER_BOARD_V4REVB=y
+# end of Controller Board
+
+#
 # Netsender
 #
 # default:

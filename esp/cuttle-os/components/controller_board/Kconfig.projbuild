@@ -1,0 +1,14 @@
+menu "Controller Board"
+
+    choice CONTROLLER_BOARD_TYPE
+        prompt "Controller board hardware"
+        default CONTROLLER_BOARD_V4REVB
+        help
+            Select the controller board hardware revision to compile for.
+
+        config CONTROLLER_BOARD_V4REVB
+            bool "v4revB"
+
+    endchoice
+
+endmenu
