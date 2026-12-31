@@ -31,12 +31,6 @@
 
 #include "esp_err.h"
 
-// Pre-definition.
-class ControllerBoard;
-
-// Singleton instance of controller board hardware.
-extern ControllerBoard hw;
-
 /**
  * @brief hardware abstraction for the controller board
  *
@@ -44,8 +38,10 @@ extern ControllerBoard hw;
  */
 class ControllerBoard {
   public:
-    /** @brief default constructor */
-    ControllerBoard();
+    /**
+     * @brief default constructor.
+     */
+    ControllerBoard() = default;
 
     /**
      * @brief initialise Controller Board Hardware.
@@ -59,4 +55,36 @@ class ControllerBoard {
      * integer where the LSB represents 10mV.
      */
     std::optional<int32_t> battery_voltage();
+
+    /**
+     * @brief Sets the hardware state for an alarm.
+     *
+     * Typically alarming the hardware will de-power all connected devices to
+     * force a reboot, and conserve power. Additionally, an alarm indicator is
+     * also commonly set.
+     *
+     * @return ESP_OK on success.
+     */
+    esp_err_t alarm();
+
+    /**
+     * @brief clears the current alarm.
+     *
+     * This does not reset any power pins, except the network power.
+     *
+     * @returns ESP_OK on success.
+     */
+    esp_err_t clear_alarm();
+
+    esp_err_t led_alarm(bool on);  /*< Set alarm LED */
+    esp_err_t led_nav(bool on);    /*< Set nav LED */
+    esp_err_t led_status(bool on); /*< Set status LED */
+
+    esp_err_t power_nw(bool on); /*< Set network power */
+    esp_err_t power_1(bool on);  /*< Set power 1 */
+    esp_err_t power_2(bool on);  /*< Set power 2 */
+    esp_err_t power_3(bool on);  /*< Set power 3 */
 };
+
+// Singleton instance of controller board hardware.
+extern ControllerBoard hw;
