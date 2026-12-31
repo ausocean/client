@@ -24,13 +24,17 @@
     <http://www.gnu.org/licenses/>.
 */
 
+#include "freertos/FreeRTOS.h" // IWYU pragma: keep
+
 #include <cmath>
 #include <cstdint>
 #include <optional>
 
+#include "driver/gpio.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_err.h"
 #include "esp_log.h"
+#include "freertos/projdefs.h"
 #include "hal/adc_types.h"
 
 #include "controller_board.hpp"
@@ -38,6 +42,16 @@
 #include "nvs_flash.h"
 #include "victron_ble.hpp"
 #include "wifi_manager.hpp"
+
+/* Definitions for hardware pins. */
+static constexpr auto LED_ALARM = GPIO_NUM_5;
+static constexpr auto LED_NAV = GPIO_NUM_19;
+static constexpr auto LED_STATUS = GPIO_NUM_23;
+
+static constexpr auto POWER_NW = GPIO_NUM_18;
+static constexpr auto POWER_1 = GPIO_NUM_32;
+static constexpr auto POWER_2 = GPIO_NUM_33;
+static constexpr auto POWER_3 = GPIO_NUM_25;
 
 // Singleton instance of controller board hardware.
 ControllerBoard hw;
@@ -144,7 +158,7 @@ esp_err_t Calibrator::init()
     err = nvs_open(Calibrator::NVS_NAMESPACE, NVS_READWRITE, &nvs_handle);
     if (err != ESP_OK) return err;
 
-    size_t read_size = 0;
+    size_t read_size = sizeof(calibration_data);
     err = nvs_get_blob(nvs_handle, Calibrator::NVS_CALIBRATION_KEY, &(this->calibration_data), &read_size);
     if (err != ESP_OK) {
         this->calibration_data = {};
@@ -252,6 +266,26 @@ int32_t Calibrator::apply(int32_t raw_adc) const
 
 ControllerBoard::ControllerBoard() {}
 
+esp_err_t init_pins()
+{
+    gpio_config_t io_conf = {
+        .pin_bit_mask = (1ULL << LED_ALARM) |  //
+                        (1ULL << LED_NAV) |    //
+                        (1ULL << LED_STATUS) | //
+                        (1ULL << POWER_NW) |   //
+                        (1ULL << POWER_1) |    //
+                        (1ULL << POWER_2) |    //
+                        (1ULL << POWER_3),     //
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    auto err = gpio_config(&io_conf);
+
+    return err;
+}
+
 esp_err_t ControllerBoard::init()
 {
 #pragma GCC diagnostic push
@@ -291,6 +325,23 @@ esp_err_t ControllerBoard::init()
         ESP_LOGE(TAG, "unable to init calibrator: %s", esp_err_to_name(err));
         return err;
     }
+
+    // Init GPIO pins.
+    err = init_pins();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "unable to init pins: %s", esp_err_to_name(err));
+        return err;
+    }
+
+    // Startup flash.
+    const auto delay = pdMS_TO_TICKS(200);
+    led_alarm(true);
+    led_nav(true);
+    led_status(true);
+    vTaskDelay(delay);
+    led_alarm(false);
+    led_nav(false);
+    led_status(false);
 
     return ESP_OK;
 }
@@ -353,3 +404,46 @@ std::optional<int32_t> ControllerBoard::battery_voltage()
         return calibrator.apply(raw);
     }
 }
+
+namespace {
+void check_err(esp_err_t &ret, esp_err_t err, const char *action)
+{
+    if (err != ESP_OK) {
+        if (ret == ESP_OK) {
+            ret = err;
+        }
+        ESP_LOGE(TAG, "unable to %s: %s", action, esp_err_to_name(err));
+    }
+}
+} // namespace
+
+esp_err_t ControllerBoard::alarm()
+{
+    esp_err_t ret = ESP_OK;
+    // Turn off relays first.
+    check_err(ret, power_nw(false), "turn off network power");
+    check_err(ret, power_1(false), "turn off power 1");
+    check_err(ret, power_2(false), "turn off power 2");
+    check_err(ret, power_3(false), "turn off power 3");
+
+    // Turn on Alarm indicator.
+    check_err(ret, led_alarm(true), "turn on alarm LED");
+    return ret;
+}
+
+esp_err_t ControllerBoard::clear_alarm()
+{
+
+    esp_err_t ret = ESP_OK;
+    check_err(ret, power_nw(true), "turn on network power"); // Turn on network relay.
+    check_err(ret, led_alarm(false), "turn off alarm LED");  // Turn off Alarm indicator.
+    return ret;
+}
+
+esp_err_t ControllerBoard::led_alarm(bool on) { return gpio_set_level(LED_ALARM, on); }
+esp_err_t ControllerBoard::led_nav(bool on) { return gpio_set_level(LED_NAV, on); }
+esp_err_t ControllerBoard::led_status(bool on) { return gpio_set_level(LED_STATUS, on); }
+esp_err_t ControllerBoard::power_nw(bool on) { return gpio_set_level(POWER_NW, on); }
+esp_err_t ControllerBoard::power_1(bool on) { return gpio_set_level(POWER_1, on); }
+esp_err_t ControllerBoard::power_2(bool on) { return gpio_set_level(POWER_2, on); }
+esp_err_t ControllerBoard::power_3(bool on) { return gpio_set_level(POWER_3, on); }
