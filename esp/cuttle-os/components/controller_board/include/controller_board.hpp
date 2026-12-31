@@ -38,8 +38,10 @@
  */
 class ControllerBoard {
   public:
-    /** @brief default constructor */
-    ControllerBoard();
+    /**
+     * @brief default constructor.
+     */
+    ControllerBoard() = default;
 
     /**
      * @brief initialise Controller Board Hardware.

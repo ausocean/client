@@ -26,7 +26,6 @@
 
 #include "freertos/FreeRTOS.h" // IWYU pragma: keep
 
-#include <cmath>
 #include <cstdint>
 #include <optional>
 
@@ -39,32 +38,32 @@
 
 #include "calibrator.hpp"
 #include "controller_board.hpp"
-#include "nvs.h"
-#include "nvs_flash.h"
 #include "victron_ble.hpp"
 #include "wifi_manager.hpp"
 
+// Internal linkage for file scope definitions.
+namespace {
 /* Definitions for hardware pins. */
-static constexpr auto LED_ALARM = GPIO_NUM_5;
-static constexpr auto LED_NAV = GPIO_NUM_19;
-static constexpr auto LED_STATUS = GPIO_NUM_23;
+constexpr auto LED_ALARM = GPIO_NUM_5;
+constexpr auto LED_NAV = GPIO_NUM_19;
+constexpr auto LED_STATUS = GPIO_NUM_23;
 
-static constexpr auto POWER_NW = GPIO_NUM_18;
-static constexpr auto POWER_1 = GPIO_NUM_32;
-static constexpr auto POWER_2 = GPIO_NUM_33;
-static constexpr auto POWER_3 = GPIO_NUM_25;
+constexpr auto POWER_NW = GPIO_NUM_18;
+constexpr auto POWER_1 = GPIO_NUM_32;
+constexpr auto POWER_2 = GPIO_NUM_33;
+constexpr auto POWER_3 = GPIO_NUM_25;
 
-// Singleton instance of controller board hardware.
-ControllerBoard hw;
+constexpr auto BATT_ATTEN = ADC_ATTEN_DB_12;
+constexpr auto BATT_ADC_UNIT = ADC_UNIT_2;
+constexpr auto BATT_ADC_CHANNEL = ADC_CHANNEL_0;
 
 // Battery ADC handle.
-static adc_oneshot_unit_handle_t battery_handle;
+adc_oneshot_unit_handle_t battery_handle;
 
 // Logging tag.
-static constexpr auto TAG = "v4revB";
+constexpr auto TAG = "v4revB";
 
-ControllerBoard::ControllerBoard() {}
-
+// Helper function to initialise gpio pins.
 esp_err_t init_pins()
 {
     gpio_config_t io_conf = {
@@ -85,12 +84,29 @@ esp_err_t init_pins()
     return err;
 }
 
+// Helper function to check errors of repetitive tasks and store the first
+// caught error.
+void check_err(esp_err_t &ret, esp_err_t err, const char *action)
+{
+    if (err != ESP_OK) {
+        if (ret == ESP_OK) {
+            ret = err;
+        }
+        ESP_LOGE(TAG, "unable to %s: %s", action, esp_err_to_name(err));
+    }
+}
+
+} // namespace
+
+// Singleton instance of controller board hardware.
+ControllerBoard hw;
+
 esp_err_t ControllerBoard::init()
 {
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
     adc_oneshot_unit_init_cfg_t init_config1 = {
-        .unit_id = ADC_UNIT_2,
+        .unit_id = BATT_ADC_UNIT,
         .ulp_mode = ADC_ULP_MODE_DISABLE,
     };
 #pragma GCC diagnostic pop
@@ -102,10 +118,10 @@ esp_err_t ControllerBoard::init()
     }
 
     adc_oneshot_chan_cfg_t config = {
-        .atten = ADC_ATTEN_DB_12,
+        .atten = BATT_ATTEN,
         .bitwidth = ADC_BITWIDTH_DEFAULT,
     };
-    err = adc_oneshot_config_channel(battery_handle, ADC_CHANNEL_0, &config);
+    err = adc_oneshot_config_channel(battery_handle, BATT_ADC_CHANNEL, &config);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "unable to configure channel: %s", esp_err_to_name(err));
         return err;
@@ -167,7 +183,7 @@ std::optional<int32_t> ControllerBoard::battery_voltage()
 
     int raw = 0, total = 0;
     for (auto i = 0; i < ADC_READ_COUNT + 1; i++) {
-        err = adc_oneshot_read(battery_handle, ADC_CHANNEL_0, &raw);
+        err = adc_oneshot_read(battery_handle, BATT_ADC_CHANNEL, &raw);
         if (err != ESP_OK) {
             break;
         }
@@ -203,18 +219,6 @@ std::optional<int32_t> ControllerBoard::battery_voltage()
         return calibrator.apply(raw);
     }
 }
-
-namespace {
-void check_err(esp_err_t &ret, esp_err_t err, const char *action)
-{
-    if (err != ESP_OK) {
-        if (ret == ESP_OK) {
-            ret = err;
-        }
-        ESP_LOGE(TAG, "unable to %s: %s", action, esp_err_to_name(err));
-    }
-}
-} // namespace
 
 esp_err_t ControllerBoard::alarm()
 {
